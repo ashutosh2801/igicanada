@@ -24,7 +24,7 @@ export default function RetailShell({ children }: PropsWithChildren) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [cartOpen, setCartOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(page.url.split('?')[1] ?? '').get('q') ?? '');
     const menuRef = useRef<HTMLDivElement>(null);
     const cartRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -92,7 +92,13 @@ export default function RetailShell({ children }: PropsWithChildren) {
                     <span className="lg:hidden" aria-hidden="true" />
                     <Link href="/" className="font-display text-left text-[30px] tracking-[0.08em] text-black uppercase sm:text-center sm:text-[36px]" aria-label={retailStorefront.brandName + ' home'}>{retailStorefront.logoUrl ? <img src={retailStorefront.logoUrl} alt={retailStorefront.logoAlt} className="h-9 w-auto sm:mx-auto sm:h-20" /> : retailStorefront.brandName}</Link>
                     <nav className="ml-auto flex items-center justify-end gap-3 sm:gap-5">
-                        <div ref={searchRef} className="relative">
+                        {/* Desktop: search box always visible in the header. */}
+                        <form onSubmit={submitSearch} role="search" className="hidden h-11 w-[15rem] items-center rounded-full border border-black/15 bg-white pr-1 pl-4 transition focus-within:border-black/40 focus-within:ring-2 focus-within:ring-[#d80621]/15 lg:flex xl:w-[18rem]">
+                            <input type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search products or SKU" aria-label="Search products" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-black/40" />
+                            <button type="submit" aria-label="Search" className="grid size-9 shrink-0 place-items-center rounded-full text-black/60 transition hover:bg-black/5 hover:text-black"><SearchIcon /></button>
+                        </form>
+                        {/* Mobile / tablet: icon opens a search box next to it. */}
+                        <div ref={searchRef} className="relative lg:hidden">
                             <button type="button" onClick={() => { setSearchOpen(open => !open); setMenuOpen(false); setCartOpen(false); }} aria-label="Search products" aria-expanded={searchOpen} className={'grid size-10 place-items-center rounded-full transition ' + (searchOpen ? 'bg-black/5 text-black' : 'text-black/70 hover:text-black')}><SearchIcon /></button>
                             {searchOpen && (
                                 <form onSubmit={submitSearch} role="search" className="fixed inset-x-4 top-20 z-50 flex items-center gap-2 rounded-full bg-white p-1.5 shadow-2xl ring-1 ring-black/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[24rem]">
