@@ -28,9 +28,11 @@ class AdminGoToPageTest extends TestCase
         }
 
         Livewire::test(ListProducts::class)
-            // Full attribute: Blade directives like @js are not compiled inside
-            // component tags, so assert the exact JS the browser receives.
-            ->assertSeeHtml('x-on:change="$wire.gotoPage(parseInt($event.target.value, 10), \'page\')"')
+            // The page list is a custom dropdown so the current page can be centred
+            // when it opens; assert the exact JS the browser receives.
+            ->assertSeeHtml("this.\$wire.gotoPage(page, 'page')")
+            ->assertSeeHtml('x-on:click="go(2)"')
+            ->assertSeeHtml('data-current')
             ->assertDontSeeHtml('@js(')
             ->assertDontSeeHtml('wire:change="gotoPage(Number(')
             ->call('gotoPage', 2, 'page')

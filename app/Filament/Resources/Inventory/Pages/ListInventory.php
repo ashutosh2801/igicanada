@@ -9,8 +9,5 @@ class ListInventory extends ListRecords
 {
     protected static string $resource = InventoryResource::class;
 
-    protected ?string $subheading = 'Type new stock for any variant and click Save stock, or select variants and use the bulk actions to set, add or remove stock together.';
-
-    /** @var array<int|string, mixed> */
-    public array $pendingStockUpdates = [];
+    protected ?string $subheading = 'Stock, prices and thresholds save automatically when you leave the field. Select variants to set, add or remove stock together.';
 }

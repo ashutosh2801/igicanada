@@ -151,10 +151,6 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
-                fn () => view('filament.admin-unsaved-stock-guard'),
-            )
-            ->renderHook(
-                PanelsRenderHook::BODY_END,
                 fn () => view('filament.products-pagination'),
                 ListProducts::class,
             )

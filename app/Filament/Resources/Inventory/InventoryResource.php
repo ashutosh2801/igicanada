@@ -5,13 +5,12 @@ namespace App\Filament\Resources\Inventory;
 use App\Filament\Resources\Inventory\Pages\ListInventory;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Tables\Columns\DirectImageColumn;
-use App\Filament\Tables\Columns\StockColumn;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Support\AdminStorefront;
+use App\Support\ComparePrice;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\Hidden;
@@ -23,7 +22,6 @@ use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
-use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -123,7 +121,7 @@ class InventoryResource extends Resource
                     ->label('Wholesale price ($)')
                     ->type('number')
                     ->step('0.01')
-                    ->rules(['nullable', 'numeric', 'min:0.01', 'max:9999999999.99'])
+                    ->rules(fn (ProductVariant $record): array => ['nullable', 'numeric', 'min:0.01', 'max:9999999999.99', ComparePrice::mustStayBelow($record->wholesale_compare_at_price, 'Base W/S price')])
                     ->width('6.75rem')
                     ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
                     ->visible(fn (): bool => AdminStorefront::showsWholesaleFields())
@@ -133,7 +131,7 @@ class InventoryResource extends Resource
                     ->label('Retail price ($)')
                     ->type('number')
                     ->step('0.01')
-                    ->rules(['nullable', 'numeric', 'min:0.01', 'max:9999999999.99'])
+                    ->rules(fn (ProductVariant $record): array => ['nullable', 'numeric', 'min:0.01', 'max:9999999999.99', ComparePrice::mustStayBelow($record->retail_compare_at_price, 'retail compare price')])
                     ->width('6.75rem')
                     ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
                     ->visible(fn (): bool => AdminStorefront::showsRetailFields())
@@ -158,10 +156,13 @@ class InventoryResource extends Resource
                             $direction === 'desc' ? 'desc' : 'asc',
                         ))
                     ->toggleable(),
-                StockColumn::make('stock_quantity')
+                // Saved automatically when the field loses focus, like the price columns.
+                TextInputColumn::make('stock_quantity')
                     ->label('Stock')
-                    ->width('6rem')
-                    ->rules(['integer', 'min:0'])
+                    ->type('number')
+                    ->rules(['required', 'integer', 'min:0'])
+                    ->width('6.75rem')
+                    ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
                     ->sortable(),
                 TextInputColumn::make('stock_threshold')
                     ->label('Low-stock at')
@@ -242,32 +243,6 @@ class InventoryResource extends Resource
                     ->default(true),
             ])
             ->toolbarActions([
-                Action::make('saveStockUpdates')
-                    ->label('Save stock')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->disabled(fn (HasTable $livewire): bool => blank($livewire->pendingStockUpdates))
-                    ->action(function (HasTable $livewire): void {
-                        $updated = 0;
-
-                        ProductVariant::query()
-                            ->whereKey(array_keys($livewire->pendingStockUpdates))
-                            ->get()
-                            ->each(function (ProductVariant $variant) use ($livewire, &$updated): void {
-                                $variant->stock_quantity = max(0, (int) $livewire->pendingStockUpdates[$variant->getKey()]);
-                                $variant->save();
-                                $updated++;
-                            });
-
-                        $livewire->pendingStockUpdates = [];
-                        $livewire->dispatch('stock-updates-saved');
-
-                        Notification::make()
-                            ->title('Stock saved')
-                            ->body("Updated stock for {$updated} variant(s).")
-                            ->success()
-                            ->send();
-                    }),
                 BulkActionGroup::make([
                     BulkAction::make('editVariantStock')
                         ->label('Set stock per variant')

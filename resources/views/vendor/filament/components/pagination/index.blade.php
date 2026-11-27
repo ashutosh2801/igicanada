@@ -63,22 +63,60 @@
 
     @if ($usesGoToPage && (! $isSimple) && $paginator->hasPages())
         <div class="fi-pagination-go-to-ctn">
-            <label class="fi-pagination-go-to">
+            {{-- Custom list (not a native <select>) so the current page can be scrolled to the middle when it opens. --}}
+            <div
+                class="fi-pagination-go-to"
+                wire:key="{{ $this->getId() }}.pagination.go-to-page.{{ $paginator->currentPage() }}.{{ $paginator->lastPage() }}"
+                x-data="{
+                    open: false,
+                    current: {{ $paginator->currentPage() }},
+                    toggle() {
+                        this.open = ! this.open
+                        if (this.open) {
+                            this.$nextTick(() => {
+                                const list = this.$refs.list
+                                const active = list?.querySelector('[data-current]')
+                                if (list && active) {
+                                    list.scrollTop = active.offsetTop - (list.clientHeight / 2) + (active.offsetHeight / 2)
+                                }
+                            })
+                        }
+                    },
+                    go(page) {
+                        this.open = false
+                        if (page === this.current) return
+                        this.$wire.gotoPage(page, '{{ $paginator->getPageName() }}').then(() => {
+                            const table = document.querySelector('.fi-ta')
+                            if (table) {
+                                window.scrollTo({ top: Math.max(0, table.getBoundingClientRect().top + window.scrollY - 80), behavior: 'instant' })
+                            } else {
+                                window.scrollTo({ top: 0, behavior: 'instant' })
+                            }
+                        })
+                    },
+                }"
+                x-on:click.outside="open = false"
+                x-on:keydown.escape.window="open = false"
+            >
                 <span>Go to page</span>
-                <x-filament::input.wrapper>
-                    <x-filament::input.select
-                        {{-- Alpine (not wire:change): Livewire's action parser mistakes Number(...) for the method name. --}}
-                        x-on:change="$wire.gotoPage(parseInt($event.target.value, 10), '{{ $paginator->getPageName() }}')"
-                        :wire:key="$this->getId() . '.pagination.go-to-page.' . $paginator->currentPage() . '.' . $paginator->lastPage()"
-                        aria-label="Go to page"
-                    >
+                <div class="fi-pagination-go-to-menu">
+                    <button type="button" class="fi-pagination-go-to-trigger" x-on:click="toggle()" aria-haspopup="listbox" x-bind:aria-expanded="open" aria-label="Go to page">
+                        <span>{{ $paginator->currentPage() }}</span>
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
+                    </button>
+                    <ul x-ref="list" x-show="open" x-cloak role="listbox" class="fi-pagination-go-to-list">
                         @for ($page = 1; $page <= $paginator->lastPage(); $page++)
-                            <option value="{{ $page }}" @selected($page === $paginator->currentPage())>{{ $page }}</option>
+                            <li
+                                role="option"
+                                aria-selected="{{ $page === $paginator->currentPage() ? 'true' : 'false' }}"
+                                @if ($page === $paginator->currentPage()) data-current @endif
+                                x-on:click="go({{ $page }})"
+                            >{{ $page }}</li>
                         @endfor
-                    </x-filament::input.select>
-                </x-filament::input.wrapper>
+                    </ul>
+                </div>
                 <span class="fi-pagination-go-to-total">of {{ \Illuminate\Support\Number::format($paginator->lastPage()) }}</span>
-            </label>
+            </div>
         </div>
     @endif
 

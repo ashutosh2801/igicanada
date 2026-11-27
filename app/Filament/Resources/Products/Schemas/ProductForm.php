@@ -6,6 +6,7 @@ use App\Filament\Components\ModalTableSelect;
 use App\Filament\Resources\MediaAssets\Tables\MediaAssetsPickerTable;
 use App\Models\MediaAsset;
 use App\Support\AdminStorefront;
+use App\Support\ComparePrice;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
@@ -148,6 +149,12 @@ class ProductForm
                         Repeater::make('variants')
                             ->relationship()
                             ->addable(false)
+                            ->deleteAction(fn (Action $action): Action => $action
+                                ->requiresConfirmation()
+                                ->modalHeading('Delete this variant?')
+                                ->modalDescription('The variant, its sizes and stock will be removed when you save the product. This cannot be undone after saving.')
+                                ->modalSubmitActionLabel('Yes, delete variant')
+                                ->color('danger'))
                             ->schema([
                                 Grid::make(3)
                                     ->schema([
@@ -226,6 +233,7 @@ class ProductForm
                                                     ->numeric()
                                                     ->prefix('$')
                                                     ->minValue(0.01)
+                                                    ->rule(ComparePrice::mustExceed('retail_price', 'retail price'))
                                                     ->visible(fn (): bool => AdminStorefront::showsRetailFields())
                                                     ->dehydratedWhenHidden(),
                                                 TextInput::make('stock_quantity')->numeric()->integer()->minValue(0)->default(0),
@@ -240,6 +248,7 @@ class ProductForm
                                                     ->numeric()
                                                     ->prefix('$')
                                                     ->minValue(0.01)
+                                                    ->rule(ComparePrice::mustExceed('wholesale_price', 'wholesale price'))
                                                     ->helperText('Optional. Shown struck-through as the original price next to the sale price.')
                                                     ->visible(fn (): bool => AdminStorefront::showsWholesaleFields())
                                                     ->dehydratedWhenHidden(),

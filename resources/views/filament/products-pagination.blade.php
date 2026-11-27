@@ -109,8 +109,71 @@
         font-weight: 600;
     }
 
-    .fi-pagination-go-to .fi-input-wrp {
+    .fi-pagination-go-to-menu {
+        position: relative;
+    }
+
+    .fi-pagination-go-to-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
         min-width: 5rem;
+        padding: 0.375rem 0.625rem 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        background: white;
+        box-shadow: 0 0 0 1px rgb(3 7 18 / 0.1), 0 1px 2px rgb(0 0 0 / 0.05);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .fi-pagination-go-to-trigger svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        color: rgb(156 163 175);
+    }
+
+    /* Opens upward: the pagination bar sits at the bottom of the table. */
+    .fi-pagination-go-to-list {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 0.375rem);
+        z-index: 30;
+        width: 100%;
+        min-width: 5rem;
+        max-height: 16rem;
+        overflow-y: auto;
+        padding: 0.25rem;
+        border-radius: 0.5rem;
+        background: white;
+        box-shadow: 0 0 0 1px rgb(3 7 18 / 0.1), 0 10px 25px -5px rgb(0 0 0 / 0.15);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .fi-pagination-go-to-list li {
+        cursor: pointer;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.375rem;
+        font-weight: 500;
+    }
+
+    .fi-pagination-go-to-list li:hover {
+        background: rgb(243 244 246);
+    }
+
+    .fi-pagination-go-to-list li[data-current] {
+        background: rgb(185 28 28);
+        color: white;
+        font-weight: 700;
+    }
+
+    .dark .fi-pagination-go-to-trigger,
+    .dark .fi-pagination-go-to-list {
+        background: rgb(24 24 27);
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+    }
+
+    .dark .fi-pagination-go-to-list li:hover {
+        background: rgb(39 39 42);
     }
 
     .fi-pagination-go-to-total {

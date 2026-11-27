@@ -193,6 +193,31 @@ class ProductsBulkUpdateTest extends TestCase
         $this->assertSame(7, $fresh->stock_quantity);
     }
 
+    public function test_bulk_edit_rejects_compare_price_not_above_selling_price(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+
+        $a = $this->product('A', 'a');
+        $row = $a->variants->first();
+
+        Livewire::test(ListProducts::class)
+            ->callTableBulkAction('editSelected', [$a], [
+                'variants' => [
+                    [
+                        'id' => $row->getKey(),
+                        'wholesale_price' => 20,
+                        'wholesale_compare_at_price' => 20,
+                        'retail_price' => 20,
+                        'retail_compare_at_price' => 15,
+                        'stock_quantity' => 7,
+                    ],
+                ],
+            ])
+            ->assertHasFormErrors();
+
+        $this->assertNotSame(7, $row->fresh()->stock_quantity);
+    }
+
     public function test_bulk_edit_selected_only_updates_fields_visible_in_current_storefront(): void
     {
         $this->actingAs($this->admin(), 'admin');

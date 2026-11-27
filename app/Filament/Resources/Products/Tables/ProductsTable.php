@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\RetailProductActivationService;
 use App\Support\AdminStorefront;
+use App\Support\ComparePrice;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -525,6 +526,7 @@ class ProductsTable
                                         ->numeric()
                                         ->prefix('$')
                                         ->minValue(0.01)
+                                        ->rule(ComparePrice::mustExceed('wholesale_price', 'wholesale price'))
                                         ->step('any')
                                         ->visible(fn (): bool => AdminStorefront::showsWholesaleFields())
                                         ->dehydratedWhenHidden(),
@@ -552,6 +554,7 @@ class ProductsTable
                                         ->numeric()
                                         ->prefix('$')
                                         ->minValue(0.01)
+                                        ->rule(ComparePrice::mustExceed('retail_price', 'retail price'))
                                         ->step('any')
                                         ->visible(fn (): bool => AdminStorefront::showsRetailFields())
                                         ->dehydratedWhenHidden(),

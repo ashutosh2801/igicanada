@@ -111,10 +111,40 @@ class InventoryPageTest extends TestCase
 
         $listing = Livewire::test(ListInventory::class)
             ->assertCanSeeTableRecords([$a, $b, $c], inOrder: true)
-            ->set('pendingStockUpdates', [$a->getKey() => 500])
-            ->callTableAction('saveStockUpdates')
+            ->call('updateTableColumnState', 'stock_quantity', (string) $a->getKey(), 500)
             ->assertCanSeeTableRecords([$a, $b, $c], inOrder: true);
 
         $this->assertSame(500, $a->fresh()->stock_quantity);
+    }
+
+    public function test_stock_saves_automatically_without_save_button(): void
+    {
+        $this->actingAsAdmin();
+
+        $a = $this->variant('Apple', variant: ['stock_quantity' => 3]);
+
+        $listing = Livewire::test(ListInventory::class);
+        $this->assertNull($listing->instance()->getTable()->getAction('saveStockUpdates'));
+
+        $listing->call('updateTableColumnState', 'stock_quantity', (string) $a->getKey(), 42);
+
+        $this->assertSame(42, $a->fresh()->stock_quantity);
+    }
+
+    public function test_inline_price_must_stay_below_compare_price(): void
+    {
+        $this->actingAsAdmin();
+
+        $a = $this->variant('Apple', variant: ['wholesale_price' => 20, 'wholesale_compare_at_price' => 30]);
+
+        Livewire::test(ListInventory::class)
+            ->call('updateTableColumnState', 'wholesale_price', (string) $a->getKey(), 35);
+
+        $this->assertSame('20.00', $a->fresh()->wholesale_price);
+
+        Livewire::test(ListInventory::class)
+            ->call('updateTableColumnState', 'wholesale_price', (string) $a->getKey(), 25);
+
+        $this->assertSame('25.00', $a->fresh()->wholesale_price);
     }
 }

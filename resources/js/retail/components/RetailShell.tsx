@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { PropsWithChildren, useEffect, useRef, useState } from 'react';
+import { FormEvent, PropsWithChildren, useEffect, useRef, useState } from 'react';
 
 type CartSummaryItem = { id: number; product: string; slug: string; option: string; image: string | null; quantity: number; unitPrice: string; lineTotal: string };
 type SharedProps = {
@@ -23,8 +23,12 @@ export default function RetailShell({ children }: PropsWithChildren) {
     const { flash, retailStorefront, seoDefaults, auth } = page.props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [cartOpen, setCartOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const menuRef = useRef<HTMLDivElement>(null);
     const cartRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLDivElement>(null);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const path = page.url.split('?')[0];
     const privatePage = /^\/(cart|checkout|orders)(\/|$)/.test(path);
 
@@ -36,12 +40,16 @@ export default function RetailShell({ children }: PropsWithChildren) {
             if (cartRef.current && !cartRef.current.contains(event.target as Node)) {
                 setCartOpen(false);
             }
+            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+                setSearchOpen(false);
+            }
         }
 
         function closeWithKeyboard(event: KeyboardEvent) {
             if (event.key === 'Escape') {
                 setMenuOpen(false);
                 setCartOpen(false);
+                setSearchOpen(false);
             }
         }
 
@@ -53,6 +61,17 @@ export default function RetailShell({ children }: PropsWithChildren) {
             document.removeEventListener('keydown', closeWithKeyboard);
         };
     }, []);
+
+    useEffect(() => {
+        if (searchOpen) searchInputRef.current?.focus();
+    }, [searchOpen]);
+
+    function submitSearch(event: FormEvent) {
+        event.preventDefault();
+        const q = searchQuery.trim();
+        setSearchOpen(false);
+        router.get('/shop', q ? { q } : {});
+    }
 
     return (
         <div className="min-h-screen bg-white text-ink">
@@ -73,7 +92,15 @@ export default function RetailShell({ children }: PropsWithChildren) {
                     <span className="lg:hidden" aria-hidden="true" />
                     <Link href="/" className="font-display text-left text-[30px] tracking-[0.08em] text-black uppercase sm:text-center sm:text-[36px]" aria-label={retailStorefront.brandName + ' home'}>{retailStorefront.logoUrl ? <img src={retailStorefront.logoUrl} alt={retailStorefront.logoAlt} className="h-9 w-auto sm:mx-auto sm:h-20" /> : retailStorefront.brandName}</Link>
                     <nav className="ml-auto flex items-center justify-end gap-3 sm:gap-5">
-                        <Link href="/shop" aria-label="Search products" className="hidden text-black/70 transition hover:text-black sm:block"><SearchIcon /></Link>
+                        <div ref={searchRef} className="relative">
+                            <button type="button" onClick={() => { setSearchOpen(open => !open); setMenuOpen(false); setCartOpen(false); }} aria-label="Search products" aria-expanded={searchOpen} className={'grid size-10 place-items-center rounded-full transition ' + (searchOpen ? 'bg-black/5 text-black' : 'text-black/70 hover:text-black')}><SearchIcon /></button>
+                            {searchOpen && (
+                                <form onSubmit={submitSearch} role="search" className="fixed inset-x-4 top-20 z-50 flex items-center gap-2 rounded-full bg-white p-1.5 shadow-2xl ring-1 ring-black/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[24rem]">
+                                    <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search wallets, bags, belts or SKU" aria-label="Search products" className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm outline-none" />
+                                    <button type="submit" className="rounded-full bg-[#d80621] px-5 py-2 text-sm font-bold text-white transition hover:bg-black">Search</button>
+                                </form>
+                            )}
+                        </div>
                         {auth.user ? (
                             <div ref={menuRef} className="relative">
                                 <button onClick={() => { setMenuOpen(open => !open); setCartOpen(false); }} aria-label="Account menu" className="grid size-10 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#d80621] to-black text-sm font-black text-white transition hover:ring-2 hover:ring-[#d80621]/30">{auth.user.avatar ? <img src={auth.user.avatar} alt={auth.user.name} className="size-full object-cover" /> : initials(auth.user.name)}</button>
