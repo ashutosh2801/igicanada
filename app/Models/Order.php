@@ -30,7 +30,8 @@ class Order extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        // Deleted customers are soft-deleted; keep them attached to their order history.
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function address(): BelongsTo

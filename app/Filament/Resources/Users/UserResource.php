@@ -14,6 +14,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -39,6 +40,13 @@ class UserResource extends Resource
         return AdminStorefront::current() === 'all'
             ? $query
             : $query->where('account_type', AdminStorefront::current());
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        // Let deleted customers still be opened (e.g. to check details before restoring).
+        return parent::getRecordRouteBindingEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class]);
     }
 
     public static function form(Schema $schema): Schema

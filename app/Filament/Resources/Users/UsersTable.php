@@ -7,14 +7,15 @@ use App\Notifications\AccountApproved;
 use App\Notifications\AccountCancelled;
 use App\Support\AdminStorefront;
 use Filament\Actions\Action;
-use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Collection;
 
 class UsersTable
 {
@@ -63,6 +64,11 @@ class UsersTable
                     'suspended' => 'Suspended',
                     'rejected' => 'Rejected',
                 ])->visible(fn (): bool => AdminStorefront::showsWholesaleFields()),
+                TrashedFilter::make()
+                    ->label('Deleted customers')
+                    ->placeholder('Without deleted customers')
+                    ->trueLabel('With deleted customers')
+                    ->falseLabel('Only deleted customers'),
             ])
             ->recordActions([
                 Action::make('approve')
@@ -103,34 +109,18 @@ class UsersTable
                         'approved_at' => null,
                     ])),
                 EditAction::make(),
+                RestoreAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('deleteSelected')
+                    // Soft delete: customers are hidden and can no longer sign in, but
+                    // their orders stay intact and they can be restored later.
+                    DeleteBulkAction::make()
                         ->label('Delete selected')
-                        ->icon('heroicon-o-trash')
-                        ->color('danger')
-                        ->requiresConfirmation()
                         ->modalHeading('Delete selected customers?')
-                        ->modalDescription('Their addresses and carts are deleted too. Customers who have placed orders are skipped so order history stays intact. This cannot be undone.')
-                        ->modalSubmitActionLabel('Yes, delete')
-                        ->action(function (Collection $records): void {
-                            // Never delete admins, and keep anyone with orders (orders restrict deletion).
-                            $deletable = $records
-                                ->reject(fn (User $user): bool => $user->account_type === 'admin')
-                                ->reject(fn (User $user): bool => $user->orders()->exists());
-                            $skipped = $records->count() - $deletable->count();
-
-                            $deletable->each(fn (User $user) => $user->delete());
-
-                            Notification::make()
-                                ->title("Deleted {$deletable->count()} customer(s)")
-                                ->body($skipped > 0 ? "{$skipped} skipped because they have orders. Suspend them instead." : null)
-                                ->color($skipped > 0 ? 'warning' : 'success')
-                                ->icon($skipped > 0 ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
-                                ->send();
-                        })
-                        ->deselectRecordsAfterCompletion(),
+                        ->modalDescription('They are hidden from this list and can no longer sign in. Their orders are kept. You can restore them from the "Deleted customers" filter.'),
+                    RestoreBulkAction::make()
+                        ->label('Restore selected'),
                 ]),
             ]);
     }

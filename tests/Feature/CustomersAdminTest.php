@@ -279,7 +279,7 @@ class CustomersAdminTest extends TestCase
         $this->assertSame($retail->id, EmailTemplate::byName('order-place-mail-to-user', 'retail')?->id);
     }
 
-    public function test_bulk_delete_removes_customers_without_orders_and_skips_those_with_orders(): void
+    public function test_bulk_delete_soft_deletes_customers_including_those_with_orders_and_can_restore(): void
     {
         $this->actingAs(User::factory()->create([
             'account_type' => 'admin',
@@ -304,11 +304,23 @@ class CustomersAdminTest extends TestCase
         ]);
 
         Livewire::test(ListUsers::class)
-            ->callTableBulkAction('deleteSelected', [$plain, $other, $buyer])
+            ->callTableBulkAction('delete', [$plain, $other, $buyer])
             ->assertHasNoTableBulkActionErrors();
 
-        $this->assertModelMissing($plain);
-        $this->assertModelMissing($other);
-        $this->assertModelExists($buyer);
+        $this->assertSoftDeleted($plain);
+        $this->assertSoftDeleted($other);
+        $this->assertSoftDeleted($buyer);
+        $this->assertFalse(UserResource::getEloquentQuery()->whereKey($buyer->id)->exists());
+
+        // Order history keeps its customer.
+        $this->assertSame($buyer->id, Order::where('order_number', 'TEST-1')->first()->user?->id);
+
+        Livewire::test(ListUsers::class)
+            ->filterTable('trashed', false)
+            ->assertCanSeeTableRecords([$plain, $other, $buyer])
+            ->callTableBulkAction('restore', [$buyer])
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertNotSoftDeleted($buyer);
     }
 }

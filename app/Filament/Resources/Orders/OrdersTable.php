@@ -29,7 +29,9 @@ class OrdersTable
                     ->searchable()
                     ->visible(fn (): bool => AdminStorefront::showsWholesaleFields()),
                 TextColumn::make('status')->badge(),
-                TextColumn::make('payment_status')->badge(),
+                TextColumn::make('payment_status')
+                    ->badge()
+                    ->color(fn (?string $state): string => $state === 'paid' ? 'success' : 'gray'),
                 TextColumn::make('total')->money('CAD')->sortable(),
                 TextColumn::make('placed_at')->dateTime()->sortable(),
             ])
