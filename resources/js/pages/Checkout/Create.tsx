@@ -79,8 +79,11 @@ export default function Checkout({ addresses, paypalConfigured, subtotal }: { ad
                 });
                 const payload = await response.json();
                 if (!response.ok) throw new Error(payload.message || 'Shipping rates are unavailable.');
-                setRates(payload.rates || []);
+                const loadedRates: ShippingRate[] = payload.rates || [];
+                setRates(loadedRates);
                 setTax(payload.tax ?? null);
+                const defaultRate = loadedRates.find((rate) => rate.code === 'STANDARD') ?? loadedRates[0];
+                if (defaultRate) form.setData('shipping_service_code', defaultRate.code);
             } catch (error) {
                 if (error instanceof DOMException && error.name === 'AbortError') return;
                 setRatesError(error instanceof Error ? error.message : 'Shipping rates are unavailable.');
