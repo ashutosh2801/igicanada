@@ -22,7 +22,6 @@ use Filament\Support\Enums\Alignment;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use Illuminate\Http\RedirectResponse;
 use UnitEnum;
 
 class WholesaleCatalog extends Page
@@ -103,7 +102,7 @@ class WholesaleCatalog extends Page
         ]);
     }
 
-    public function generate(): RedirectResponse
+    public function generate(): void
     {
         $data = $this->form->getState();
         $token = Str::random(48);
@@ -112,7 +111,8 @@ class WholesaleCatalog extends Page
         // The PDF must be downloaded by a normal HTTP response. Returning binary
         // PDF content directly from this Livewire action makes Livewire try to
         // JSON-encode it, which causes a malformed UTF-8 error.
-        return redirect()->route('admin.wholesale-catalog.download', ['token' => $token]);
+        // Full-page redirect (not wire:navigate) so the browser downloads the file.
+        $this->redirect(route('admin.wholesale-catalog.download', ['token' => $token]));
     }
 
     /** @return array<int, int> */

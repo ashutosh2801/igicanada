@@ -19,6 +19,11 @@ class WholesaleCatalogController extends Controller
         $data = Cache::pull('wholesale-catalog-download:'.$token);
         abort_unless(is_array($data), 404);
 
+        // A full catalog (hundreds of products with images) needs more than PHP's
+        // default 128 MB / 30 s to render with Dompdf.
+        @ini_set('memory_limit', '1024M');
+        @set_time_limit(300);
+
         $query = Product::query()
             ->where('is_active', true)
             ->whereIn('visibility', ['wholesale', 'both'])
@@ -51,6 +56,7 @@ class WholesaleCatalogController extends Controller
                 ->filter()
                 ->unique()
                 ->take(2)
+                ->map(fn (string $url): string => $this->localImagePath($url))
                 ->values();
 
             return ['product' => $product, 'images' => $images];
@@ -60,7 +66,7 @@ class WholesaleCatalogController extends Controller
 
         $date = Carbon::parse($data['catalog_date']);
 
-        return Pdf::setOption(['isRemoteEnabled' => true])
+        return Pdf::setOption(['isRemoteEnabled' => true, 'chroot' => $this->pdfChroot()])
             ->loadView('pdf.wholesale-catalog', [
                 'products' => $products,
                 'catalogDate' => $date,
@@ -70,6 +76,104 @@ class WholesaleCatalogController extends Controller
             ])
             ->setPaper('letter')
             ->download('IGI-Canada-Wholesale-Catalog-'.$date->format('Y-m-d').'.pdf');
+    }
+
+    /**
+     * Point Dompdf at the image file on disk when it lives in public/, instead of
+     * downloading it from our own website over HTTP for every product.
+     */
+    private function localImagePath(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || $path === '') {
+            return $url;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+        $ownHosts = collect([
+            parse_url((string) config('app.url'), PHP_URL_HOST),
+            parse_url((string) config('storefronts.legacy_asset_url'), PHP_URL_HOST),
+            config('storefronts.wholesale.domain'),
+            ...config('storefronts.wholesale.aliases', []),
+        ])->filter()->map(fn ($value): string => strtolower((string) $value));
+
+        if ($host !== null && ! $ownHosts->contains(strtolower($host))) {
+            return $url;
+        }
+
+        $relative = ltrim((string) preg_replace('#/+#', '/', rawurldecode($path)), '/');
+        if ($relative === '' || preg_match('#(^|/)\.\.(/|$)#', $relative)) {
+            return $url;
+        }
+
+        $file = public_path($relative);
+        if (! is_file($file) || ! ($real = realpath($file))) {
+            return $url;
+        }
+
+        return $this->thumbnail($real) ?? $real;
+    }
+
+    /**
+     * Images show at ~1 inch in the catalog, so embed a 300px JPEG instead of the
+     * full-size original. Keeps the PDF small and rendering fast. Thumbnails are
+     * cached in storage and rebuilt when the original changes.
+     */
+    private function thumbnail(string $source): ?string
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            return null;
+        }
+
+        $dir = storage_path('app/catalog-thumbnails');
+        $target = $dir.'/'.sha1($source.'|'.filemtime($source).'|300').'.jpg';
+        if (is_file($target)) {
+            return $target;
+        }
+
+        $info = @getimagesize($source);
+        if (! $info || $info[0] < 1 || $info[1] < 1) {
+            return null;
+        }
+
+        $image = @imagecreatefromstring((string) file_get_contents($source));
+        if (! $image) {
+            return null;
+        }
+
+        $scale = min(1, 300 / max($info[0], $info[1]));
+        $width = max(1, (int) round($info[0] * $scale));
+        $height = max(1, (int) round($info[1] * $scale));
+
+        // White background so transparent PNG/GIF images don't turn black in JPEG.
+        $thumb = imagecreatetruecolor($width, $height);
+        imagefill($thumb, 0, 0, imagecolorallocate($thumb, 255, 255, 255));
+        imagecopyresampled($thumb, $image, 0, 0, 0, 0, $width, $height, $info[0], $info[1]);
+
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $saved = @imagejpeg($thumb, $target, 82);
+        imagedestroy($image);
+        imagedestroy($thumb);
+
+        return $saved ? $target : null;
+    }
+
+    /**
+     * Folders Dompdf may read local images from. public/upload and public/storage
+     * are often symlinks to folders outside the app, so include their real paths.
+     *
+     * @return array<int, string>
+     */
+    private function pdfChroot(): array
+    {
+        return collect([base_path(), public_path(), public_path('upload'), public_path('storage')])
+            ->map(fn (string $dir): string|false => realpath($dir))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     private function safeUtf8(?string $value): string
