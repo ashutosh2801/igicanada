@@ -105,6 +105,8 @@ class InventoryResource extends Resource
                             ->orWhereHas('product', fn (Builder $query): Builder => $query->where('sku', 'like', "%{$search}%")))),
                 TextColumn::make('product.name')
                     ->label('Product')
+                    ->url(fn (ProductVariant $record): string => ProductResource::getUrl('edit', ['record' => $record->product_id]))
+                    ->color('primary')
                     ->width('14rem')
                     ->wrap()
                     ->limit(60)
@@ -117,6 +119,45 @@ class InventoryResource extends Resource
                         ->where(fn (Builder $query): Builder => $query
                             ->where('color', 'like', "%{$search}%")
                             ->orWhere('size', 'like', "%{$search}%"))),
+                TextInputColumn::make('wholesale_price')
+                    ->label('Wholesale price ($)')
+                    ->type('number')
+                    ->step('0.01')
+                    ->rules(['nullable', 'numeric', 'min:0.01', 'max:9999999999.99'])
+                    ->width('6.75rem')
+                    ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
+                    ->visible(fn (): bool => AdminStorefront::showsWholesaleFields())
+                    ->sortable()
+                    ->toggleable(),
+                TextInputColumn::make('retail_price')
+                    ->label('Retail price ($)')
+                    ->type('number')
+                    ->step('0.01')
+                    ->rules(['nullable', 'numeric', 'min:0.01', 'max:9999999999.99'])
+                    ->width('6.75rem')
+                    ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
+                    ->visible(fn (): bool => AdminStorefront::showsRetailFields())
+                    ->sortable()
+                    ->toggleable(),
+                // Weight is stored on the product, so editing it here updates every
+                // variant row of that product.
+                TextInputColumn::make('product.weight_kg')
+                    ->label('Weight kg')
+                    ->type('number')
+                    ->step('0.001')
+                    ->rules(['nullable', 'numeric', 'min:0', 'max:9999999.999'])
+                    ->width('6.75rem')
+                    ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
+                    ->tooltip('Product weight: applies to all variants of this product.')
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query
+                        ->orderBy(
+                            Product::query()
+                                ->select('weight_kg')
+                                ->whereColumn('products.id', 'product_variants.product_id')
+                                ->limit(1),
+                            $direction === 'desc' ? 'desc' : 'asc',
+                        ))
+                    ->toggleable(),
                 StockColumn::make('stock_quantity')
                     ->label('Stock')
                     ->width('6rem')
@@ -126,7 +167,8 @@ class InventoryResource extends Resource
                     ->label('Low-stock at')
                     ->type('number')
                     ->rules(['integer', 'min:0'])
-                    ->width('6rem')
+                    ->width('6.75rem')
+                    ->extraAttributes(['style' => 'width: 6.75rem; min-width: 6.75rem;'])
                     ->sortable()
                     ->toggleable(),
                 TextColumn::make('stock_status')
@@ -198,12 +240,6 @@ class InventoryResource extends Resource
                 TernaryFilter::make('is_active')
                     ->label('Variant enabled')
                     ->default(true),
-            ])
-            ->recordActions([
-                Action::make('editProduct')
-                    ->label('Product')
-                    ->icon('heroicon-o-pencil-square')
-                    ->url(fn (ProductVariant $record): string => ProductResource::getUrl('edit', ['record' => $record->product_id])),
             ])
             ->toolbarActions([
                 Action::make('saveStockUpdates')

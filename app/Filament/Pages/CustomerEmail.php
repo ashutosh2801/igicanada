@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\AdminStorefront;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -14,11 +15,13 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\GridDirection;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -47,57 +50,64 @@ class CustomerEmail extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Recipients and message')->description('Only the customers selected below will receive this email.')->schema([
-                Select::make('sales_channel')
-                    ->label('Website')
-                    ->options(['wholesale' => 'IGI Canada wholesale', 'retail' => 'Leather Wallets retail'])
-                    ->visible(fn (): bool => AdminStorefront::current() === 'all')
-                    ->dehydratedWhenHidden()
-                    ->live()
-                    ->afterStateUpdated(function (Set $set): void {
-                        $set('user_ids', []);
-                        $set('template_id', null);
-                    })
-                    ->required(),
-                Select::make('user_ids')
-                    ->label('Select customers')
-                    ->options(fn (Get $get): array => $this->customerOptions((string) ($get('sales_channel') ?: $this->defaultChannel())))
-                    ->multiple()
-                    ->searchable()
-                    ->preload()
-                    ->required()
-                    ->helperText('Select one or more customers. Administrators are never included.'),
-                Select::make('template_id')
-                    ->label('Email template')
-                    ->options(fn (Get $get): array => $this->templateOptions((string) ($get('sales_channel') ?: $this->defaultChannel())))
-                    ->searchable()
-                    ->preload()
-                    ->required()
-                    ->helperText('The selected active template will be personalized with each customer name and login details.'),
-                FileUpload::make('attachments')
-                    ->label('Attachments')
-                    ->multiple()
-                    ->reorderable()
-                    ->disk('local')
-                    ->directory('customer-email-attachments')
-                    ->visibility('private')
-                    ->maxFiles(5)
-                    ->maxSize(10240)
-                    ->acceptedFileTypes([
-                        'application/pdf',
-                        'application/zip',
-                        'application/msword',
-                        'application/vnd.ms-excel',
-                        'application/vnd.ms-powerpoint',
-                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                        'image/*',
-                        'text/plain',
-                        'text/csv',
-                    ])
-                    ->helperText('Optional. Up to 5 files, 10 MB each. These files will be attached to every selected customer email.'),
-            ])->columns(2)->columnSpanFull(),
+            Grid::make(['default' => 1, 'lg' => 3])->schema([
+                Section::make('Recipients and message')->description('Only the customers selected below will receive this email.')->schema([
+                    Select::make('sales_channel')
+                        ->label('Website')
+                        ->options(['wholesale' => 'IGI Canada wholesale', 'retail' => 'Leather Wallets retail'])
+                        ->visible(fn (): bool => AdminStorefront::current() === 'all')
+                        ->dehydratedWhenHidden()
+                        ->live()
+                        ->afterStateUpdated(function (Set $set): void {
+                            $set('user_ids', []);
+                            $set('template_id', null);
+                        })
+                        ->required(),
+                    CheckboxList::make('user_ids')
+                        ->label('Select customers')
+                        ->options(fn (Get $get): array => $this->customerOptions((string) ($get('sales_channel') ?: $this->defaultChannel())))
+                        ->searchable()
+                        ->bulkToggleable()
+                        ->columns(1)
+                        ->gridDirection(GridDirection::Row)
+                        ->required()
+                        ->extraAttributes(['style' => 'max-height: 24rem; overflow-y: auto;'])
+                        ->columnSpanFull()
+                        ->helperText('Tick one or more customers. Administrators are never included.'),
+                ])->columns(1)->columnSpan(['default' => 1, 'lg' => 2]),
+                Section::make('Template and attachments')->schema([
+                    Select::make('template_id')
+                        ->label('Email template')
+                        ->options(fn (Get $get): array => $this->templateOptions((string) ($get('sales_channel') ?: $this->defaultChannel())))
+                        ->searchable()
+                        ->preload()
+                        ->required()
+                        ->helperText('The selected active template will be personalized with each customer name and login details.'),
+                    FileUpload::make('attachments')
+                        ->label('Attachments')
+                        ->multiple()
+                        ->reorderable()
+                        ->disk('local')
+                        ->directory('customer-email-attachments')
+                        ->visibility('private')
+                        ->maxFiles(5)
+                        ->maxSize(10240)
+                        ->acceptedFileTypes([
+                            'application/pdf',
+                            'application/zip',
+                            'application/msword',
+                            'application/vnd.ms-excel',
+                            'application/vnd.ms-powerpoint',
+                            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                            'image/*',
+                            'text/plain',
+                            'text/csv',
+                        ])
+                        ->helperText('Optional. Up to 5 files, 10 MB each. These files will be attached to every selected customer email.'),
+                ])->columns(1)->columnSpan(['default' => 1, 'lg' => 1]),
+            ])->columnSpanFull(),
         ])->statePath('data');
     }
 
@@ -182,9 +192,15 @@ class CustomerEmail extends Page
         return User::query()
             ->where('account_type', $channel)
             ->whereNotNull('email')
+            ->with('resellerProfile:id,user_id,company')
             ->orderBy('name')
             ->get(['id', 'name', 'email'])
-            ->mapWithKeys(fn (User $user): array => [(string) $user->id => "{$user->name} ({$user->email})"])
+            ->mapWithKeys(fn (User $user): array => [
+                (string) $user->id => collect([$user->name, $user->resellerProfile?->company, $user->email])
+                    ->map(fn (?string $part): string => trim((string) $part))
+                    ->filter()
+                    ->implode(' · '),
+            ])
             ->all();
     }
 
