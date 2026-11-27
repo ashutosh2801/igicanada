@@ -16,8 +16,16 @@ class EditOrder extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('printInvoice')
+                ->label('Print invoice')
+                ->icon('heroicon-o-printer')
+                ->color('primary')
+                ->url(fn () => route('orders.invoice', ['order' => $this->record, 'print' => 1]))
+                ->openUrlInNewTab(),
             Action::make('invoice')
                 ->label('Download PDF')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
                 ->url(fn () => route('orders.invoice', $this->record))
                 ->openUrlInNewTab(),
         ];

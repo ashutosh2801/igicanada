@@ -43,7 +43,8 @@
                 <div class="document-title">{{ $order->legacy_id ? 'HISTORICAL ORDER' : ($order->status === 'awaiting_quote' ? 'ORDER SUMMARY' : 'INVOICE') }}</div>
                 <strong>{{ $order->order_number }}</strong><br>
                 <span class="muted">{{ $order->placed_at?->format('F j, Y') }}</span><br>
-                <span class="muted">Status: {{ str($order->status)->replace('_', ' ')->title() }}</span>
+                <span class="muted">Status: {{ str($order->status)->replace('_', ' ')->title() }}</span><br>
+                <span class="muted">Payment: {{ str($order->payment_status)->title() }}@if($order->payment_status === 'paid' && $order->payment_method) ({{ match ($order->payment_method) { 'stripe' => 'Card', 'paypal' => 'PayPal', default => str($order->payment_method)->replace('_', ' ')->title() } }})@endif</span>
             </td>
         </tr>
     </table>

@@ -16,11 +16,13 @@ class InvoiceController extends Controller
         abort_unless($order->user_id === $user->id || $isAdmin, 404);
         $order->loadMissing('user.resellerProfile', 'items');
 
-        return Pdf::loadView('pdf.invoice', [
+        $pdf = Pdf::loadView('pdf.invoice', [
             'order' => $order,
             'company' => config('commerce.company'),
-        ])
-            ->setPaper('letter')
-            ->download("IGI-Canada-{$order->order_number}.pdf");
+        ])->setPaper('letter');
+        $filename = "IGI-Canada-{$order->order_number}.pdf";
+
+        // ?print=1 opens the PDF in the browser (inline) so staff can print it directly.
+        return $request->boolean('print') ? $pdf->stream($filename) : $pdf->download($filename);
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Models\Order;
 use App\Support\AdminStorefront;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -55,6 +57,13 @@ class OrdersTable
                     'refunded' => 'Refunded',
                 ]),
             ])
-            ->recordActions([EditAction::make()]);
+            // Clicking an order opens its invoice (ViewOrder), not the edit form.
+            ->recordUrl(fn (Order $record): string => OrderResource::getUrl('view', ['record' => $record]))
+            ->recordActions([
+                ViewAction::make()
+                    ->label('Invoice')
+                    ->icon('heroicon-o-document-text'),
+                EditAction::make(),
+            ]);
     }
 }

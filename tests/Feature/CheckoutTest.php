@@ -156,6 +156,12 @@ class CheckoutTest extends TestCase
             ->assertHeader('content-type', 'application/pdf')
             ->assertHeader('content-disposition', "attachment; filename=IGI-Canada-{$order->order_number}.pdf");
         $this->assertStringStartsWith('%PDF-', (string) $this->get("/orders/{$order->id}/invoice")->getContent());
+
+        // Print link opens the PDF in the browser instead of downloading it.
+        $this->get("/orders/{$order->id}/invoice?print=1")
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', "inline; filename=IGI-Canada-{$order->order_number}.pdf");
     }
 
     public function test_checkout_returns_the_legacy_standard_shipping_charge_for_the_cart(): void
