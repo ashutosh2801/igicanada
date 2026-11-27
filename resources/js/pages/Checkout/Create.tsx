@@ -7,7 +7,7 @@ type Address = { id: number; address: string; city: string; province: string; co
 type ShippingRate = { code: string; name: string; price: string; transitDays: number | null; deliveryDate: string | null };
 type Tax = { label: string; amount: string; rate: number };
 
-export default function Checkout({ addresses, paypalConfigured, subtotal }: { addresses: Address[]; paypalConfigured: boolean; subtotal: string }) {
+export default function Checkout({ addresses, paypalConfigured, stripeConfigured, subtotal }: { addresses: Address[]; paypalConfigured: boolean; stripeConfigured: boolean; subtotal: string }) {
     const first = addresses[0];
     const [rates, setRates] = useState<ShippingRate[]>([]);
     const [ratesLoading, setRatesLoading] = useState(false);
@@ -24,7 +24,7 @@ export default function Checkout({ addresses, paypalConfigured, subtotal }: { ad
         phone: first?.phone || '',
         notes: '',
         shipping_service_code: '',
-        payment_option: paypalConfigured ? 'paypal' : 'enquiry',
+        payment_option: stripeConfigured ? 'stripe' : paypalConfigured ? 'paypal' : 'enquiry',
     });
 
     useEffect(() => {
@@ -139,7 +139,10 @@ export default function Checkout({ addresses, paypalConfigured, subtotal }: { ad
                             {form.data.shipping_service_code && tax && <div className="mt-4 flex items-center justify-between gap-4 border-t border-stone-300 pt-3 text-base font-black"><span>Total</span><strong>${(parseFloat(subtotal) + (parseFloat(rates.find(r => r.code === form.data.shipping_service_code)?.price ?? '0')) + parseFloat(tax.amount)).toFixed(2)} CAD</strong></div>}
                         </section>
                         <label className="md:col-span-2"><span className="text-sm font-semibold">Order notes</span><textarea value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3" /></label>
-                        <section className="grid gap-3 md:col-span-2 md:grid-cols-2">
+                        <section className={'grid gap-3 md:col-span-2 ' + (stripeConfigured ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
+                            {stripeConfigured && <label className={'cursor-pointer rounded-2xl border p-5 ' + (form.data.payment_option === 'stripe' ? 'border-red-600 bg-red-50' : 'border-stone-200')}>
+                                <span className="flex items-start gap-3"><input type="radio" name="payment_option" value="stripe" checked={form.data.payment_option === 'stripe'} onChange={() => form.setData('payment_option', 'stripe')} className="mt-1 accent-red-600" /><span><strong className="block">Pay by card</strong><span className="mt-1 block text-sm text-stone-600">Visa, Mastercard or Amex. Pay securely on this site after placing the order.</span></span></span>
+                            </label>}
                             <label className={'cursor-pointer rounded-2xl border p-5 ' + (form.data.payment_option === 'paypal' ? 'border-red-600 bg-red-50' : 'border-stone-200')}>
                                 <span className="flex items-start gap-3"><input type="radio" name="payment_option" value="paypal" disabled={!paypalConfigured} checked={form.data.payment_option === 'paypal'} onChange={() => form.setData('payment_option', 'paypal')} className="mt-1 accent-red-600" /><span><strong className="block">Pay through PayPal</strong><span className="mt-1 block text-sm text-stone-600">Continue securely to PayPal after placing the order.</span>{!paypalConfigured && <span className="mt-2 block text-xs font-semibold text-amber-800">Temporarily unavailable</span>}</span></span>
                             </label>
@@ -149,7 +152,7 @@ export default function Checkout({ addresses, paypalConfigured, subtotal }: { ad
                             {form.errors.payment_option && <p className="text-sm text-red-700 md:col-span-2">{form.errors.payment_option}</p>}
                         </section>
                         {cartError && <p className="text-sm text-red-700 md:col-span-2">{cartError}</p>}
-                        <button disabled={form.processing || !form.data.shipping_service_code} className="rounded-xl bg-stone-950 px-5 py-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 md:col-span-2">{form.processing ? 'Submitting…' : form.data.payment_option === 'paypal' ? 'Place order & continue to PayPal' : 'Submit order enquiry'}</button>
+                        <button disabled={form.processing || !form.data.shipping_service_code} className="rounded-xl bg-stone-950 px-5 py-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 md:col-span-2">{form.processing ? 'Submitting…' : form.data.payment_option === 'stripe' ? 'Place order & pay by card' : form.data.payment_option === 'paypal' ? 'Place order & continue to PayPal' : 'Submit order enquiry'}</button>
                     </form>
                 </main>
         </PublicShell>

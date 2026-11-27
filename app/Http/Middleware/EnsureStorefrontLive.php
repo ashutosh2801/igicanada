@@ -36,7 +36,7 @@ class EnsureStorefrontLive
         return $request->is('admin*')
             || $request->is('up')
             || $request->is('js/filament*', 'css/filament*', 'fonts/filament*')
-            || $request->routeIs('paypal.webhook', 'filament.*', 'livewire.*')
+            || $request->routeIs('paypal.webhook', 'stripe.webhook', 'filament.*', 'livewire.*')
             || str_starts_with($request->path(), 'livewire-');
     }
 }

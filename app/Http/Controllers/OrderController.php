@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\PayPalService;
+use App\Services\StripeService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +26,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, Order $order, PayPalService $paypal): Response
+    public function show(Request $request, Order $order, PayPalService $paypal, StripeService $stripe): Response
     {
         abort_unless($order->user_id === $request->user()->id, 404);
         $order->load('items');
@@ -54,6 +55,10 @@ class OrderController extends Controller
                     && $order->status === 'quoted'
                     && $order->payment_status === 'unpaid'
                     && (float) $order->total > 0,
+                'stripeEnabled' => $stripe->configured(),
+                'canPayCard' => $stripe->canPay($order),
+                'stripeKey' => $stripe->publishableKey(),
+                'openCard' => $request->query('pay') === 'card',
             ],
         ]);
     }

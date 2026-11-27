@@ -16,6 +16,8 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PayPalController;
 use App\Http\Controllers\PayPalWebhookController;
+use App\Http\Controllers\StripeController;
+use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\Retail\AddressController as RetailAddressController;
 use App\Http\Controllers\Retail\CartController as RetailCartController;
 use App\Http\Controllers\Retail\CatalogueController as RetailCatalogueController;
@@ -124,6 +126,7 @@ Route::get('/contact', [ContactController::class, 'create'])->name('contact.crea
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/page/{slug}', ContentPageController::class)->name('pages.show');
 Route::post('/payments/paypal/webhook', PayPalWebhookController::class)->name('paypal.webhook');
+Route::post('/payments/stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 Route::get('/wholesale/apply', [ResellerApplicationController::class, 'create'])->name('wholesale.apply');
 Route::get('/wholesale/application-received', [ResellerApplicationController::class, 'confirmation'])->name('wholesale.confirmation');
 Route::get('/wholesale/verify-email/{id}/{hash}', [ResellerApplicationController::class, 'verify'])
@@ -190,4 +193,6 @@ Route::middleware(['auth:web', 'approved.wholesale'])->group(function (): void {
     Route::post('/orders/{order}/paypal', [PayPalController::class, 'create'])->name('paypal.create');
     Route::get('/payments/paypal/return', [PayPalController::class, 'capture'])->name('paypal.return');
     Route::get('/payments/paypal/cancel', [PayPalController::class, 'cancel'])->name('paypal.cancel');
+    Route::post('/orders/{order}/stripe/intent', [StripeController::class, 'intent'])->middleware('throttle:20,1')->name('stripe.intent');
+    Route::get('/payments/stripe/return', [StripeController::class, 'return'])->name('stripe.return');
 });

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Notifications\NewOrderForAdmin;
 use App\Notifications\OrderSubmitted;
 use App\Services\PayPalService;
+use App\Services\StripeService;
 use App\Services\StandardShippingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,7 @@ use Throwable;
 
 class CheckoutController extends Controller
 {
-    public function create(Request $request, PayPalService $paypal): InertiaResponse|RedirectResponse
+    public function create(Request $request, PayPalService $paypal, StripeService $stripe): InertiaResponse|RedirectResponse
     {
         $cart = Cart::query()->where('user_id', $request->user()->id)->with('items')->first();
         if (! $cart || $cart->items->isEmpty()) {
@@ -35,6 +36,7 @@ class CheckoutController extends Controller
 
         return Inertia::render('Checkout/Create', [
             'paypalConfigured' => $paypal->configured(),
+            'stripeConfigured' => $stripe->configured(),
             'subtotal' => number_format($this->cartSubtotal($request), 2, '.', ''),
             'addresses' => $addresses->map(fn ($address) => [
                 'id' => $address->id,
@@ -85,6 +87,7 @@ class CheckoutController extends Controller
         Request $request,
         StandardShippingService $shipping,
         PayPalService $paypal,
+        StripeService $stripe,
     ): Response {
         $data = $request->validate([
             'address_id' => ['nullable', 'integer'],
@@ -97,11 +100,14 @@ class CheckoutController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'shipping_service_code' => ['required', 'in:STANDARD'],
-            'payment_option' => ['required', 'in:paypal,enquiry'],
+            'payment_option' => ['required', 'in:paypal,stripe,enquiry'],
         ]);
 
         if ($data['payment_option'] === 'paypal' && ! $paypal->configured()) {
             throw ValidationException::withMessages(['payment_option' => 'PayPal is not configured yet. Please submit an enquiry instead.']);
+        }
+        if ($data['payment_option'] === 'stripe' && ! $stripe->configured()) {
+            throw ValidationException::withMessages(['payment_option' => 'Card payment is not available yet. Please choose another option.']);
         }
 
         $addressId = null;
@@ -144,7 +150,7 @@ class CheckoutController extends Controller
                 throw ValidationException::withMessages(['shipping_service_code' => $exception->getMessage()]);
             }
             $shippingTotal = round((float) $shippingRate['price'], 2);
-            $payingOnline = $data['payment_option'] === 'paypal';
+            $payingOnline = in_array($data['payment_option'], ['paypal', 'stripe'], true);
             $tax = $this->calculateWholesaleTax($subtotal + $shippingTotal, $data['country_code'] ?? '', $data['province'] ?? '');
 
             $order = Order::create([
@@ -165,7 +171,7 @@ class CheckoutController extends Controller
                 'currency' => 'CAD',
                 'status' => $payingOnline ? 'quoted' : 'awaiting_quote',
                 'payment_status' => 'unpaid',
-                'payment_method' => $payingOnline ? 'paypal' : 'enquiry',
+                'payment_method' => $payingOnline ? $data['payment_option'] : 'enquiry',
                 'shipping_method' => 'Standard Shipping',
                 'shipping_service' => $shippingRate['name'],
                 'subtotal' => $subtotal,
@@ -218,6 +224,12 @@ class CheckoutController extends Controller
                 return redirect()->route('orders.show', $order)
                     ->withErrors(['payment' => 'Your order was created, but PayPal is temporarily unavailable. Please try payment again from this order.']);
             }
+        }
+
+        if ($data['payment_option'] === 'stripe') {
+            // The card form lives on the order page; ?pay=card opens it straight away.
+            return redirect()->route('orders.show', ['order' => $order, 'pay' => 'card'])
+                ->with('status', 'Order placed. Enter your card details below to pay.');
         }
 
         return redirect()->route('orders.show', $order)->with('status', 'Order enquiry submitted.');

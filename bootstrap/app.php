@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->validateCsrfTokens(except: [
             'payments/paypal/webhook',
+            'payments/stripe/webhook',
         ]);
         $middleware->alias([
             'approved.wholesale' => EnsureApprovedReseller::class,

@@ -20,6 +20,8 @@
     "dependencies": {
         "@countrystatecity/countries-browser": "^1.0.2",
         "@inertiajs/react": "^3.6.1",
+        "@stripe/react-stripe-js": "^7.1.0",
+        "@stripe/stripe-js": "^10.4.0",
         "react": "^19.2.8",
         "react-dom": "^19.2.8"
     }
