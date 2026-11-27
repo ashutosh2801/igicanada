@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\EmailTemplate;
+use App\Models\Order;
 use App\Models\User;
 use App\Notifications\AccountApproved;
 use App\Notifications\AccountCancelled;
@@ -276,5 +277,38 @@ class CustomersAdminTest extends TestCase
 
         $this->assertSame($wholesale->id, EmailTemplate::byName('order-place-mail-to-user', 'wholesale')?->id);
         $this->assertSame($retail->id, EmailTemplate::byName('order-place-mail-to-user', 'retail')?->id);
+    }
+
+    public function test_bulk_delete_removes_customers_without_orders_and_skips_those_with_orders(): void
+    {
+        $this->actingAs(User::factory()->create([
+            'account_type' => 'admin',
+            'approval_status' => 'approved',
+            'admin_sales_channel' => 'all',
+        ]), 'admin');
+
+        $plain = User::factory()->create(['account_type' => 'retail']);
+        $other = User::factory()->create(['account_type' => 'wholesale']);
+        $buyer = User::factory()->create(['account_type' => 'wholesale']);
+        Order::create([
+            'order_number' => 'TEST-1',
+            'shipping_address' => ['address' => '1 Test St', 'city' => 'Toronto', 'country' => 'Canada'],
+            'sales_channel' => 'wholesale',
+            'user_id' => $buyer->id,
+            'currency' => 'CAD',
+            'status' => 'awaiting_quote',
+            'payment_status' => 'unpaid',
+            'subtotal' => 10,
+            'total' => 10,
+            'placed_at' => now(),
+        ]);
+
+        Livewire::test(ListUsers::class)
+            ->callTableBulkAction('deleteSelected', [$plain, $other, $buyer])
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertModelMissing($plain);
+        $this->assertModelMissing($other);
+        $this->assertModelExists($buyer);
     }
 }

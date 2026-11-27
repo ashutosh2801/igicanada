@@ -7,10 +7,14 @@ use App\Notifications\AccountApproved;
 use App\Notifications\AccountCancelled;
 use App\Support\AdminStorefront;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 
 class UsersTable
 {
@@ -99,6 +103,35 @@ class UsersTable
                         'approved_at' => null,
                     ])),
                 EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('deleteSelected')
+                        ->label('Delete selected')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Delete selected customers?')
+                        ->modalDescription('Their addresses and carts are deleted too. Customers who have placed orders are skipped so order history stays intact. This cannot be undone.')
+                        ->modalSubmitActionLabel('Yes, delete')
+                        ->action(function (Collection $records): void {
+                            // Never delete admins, and keep anyone with orders (orders restrict deletion).
+                            $deletable = $records
+                                ->reject(fn (User $user): bool => $user->account_type === 'admin')
+                                ->reject(fn (User $user): bool => $user->orders()->exists());
+                            $skipped = $records->count() - $deletable->count();
+
+                            $deletable->each(fn (User $user) => $user->delete());
+
+                            Notification::make()
+                                ->title("Deleted {$deletable->count()} customer(s)")
+                                ->body($skipped > 0 ? "{$skipped} skipped because they have orders. Suspend them instead." : null)
+                                ->color($skipped > 0 ? 'warning' : 'success')
+                                ->icon($skipped > 0 ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
             ]);
     }
 }
