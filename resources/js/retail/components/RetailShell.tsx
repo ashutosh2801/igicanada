@@ -76,24 +76,24 @@ export default function RetailShell({ children }: PropsWithChildren) {
     return (
         <div className="min-h-screen bg-white text-ink">
             <Head>
-                <meta name="theme-color" content="#d80621" />
+                <meta name="theme-color" content="#850001" />
                 <meta head-key="robots" name="robots" content={privatePage ? 'noindex,follow' : 'index,follow,max-image-preview:large'} />
                 <link head-key="canonical" rel="canonical" href={new URL(path, seoDefaults.baseUrl).toString()} />
             </Head>
-            {retailStorefront.announcement && <div className="bg-[#d80621] px-6 py-3 text-center text-[14px] font-semibold tracking-[0.22em] text-white uppercase">{retailStorefront.announcement}</div>}
+            {retailStorefront.announcement && <div className="bg-[#850001] px-6 py-3 text-center text-[14px] font-semibold tracking-[0.22em] text-white uppercase">{retailStorefront.announcement}</div>}
             <header className="sticky top-0 z-40 border-b border-black/10 bg-white/95 backdrop-blur-xl">
                 <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-4 px-5 py-4 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-0 sm:px-8 sm:py-2">
                     <nav className="hidden items-center gap-7 text-[15px] font-bold tracking-[0.16em] uppercase lg:flex">
-                        <Link href="/shop" className="transition hover:text-[#d80621]">Shop</Link>
-                        <Link href="/shop?category=wallets" className="transition hover:text-[#d80621]">Wallets</Link>
-                        <Link href="/shop?category=bags" className="transition hover:text-[#d80621]">Bags</Link>
-                        <Link href="/shop?category=belts" className="transition hover:text-[#d80621]">Belts</Link>
+                        <Link href="/shop" className="transition hover:text-[#850001]">Shop</Link>
+                        <Link href="/shop?category=wallets" className="transition hover:text-[#850001]">Wallets</Link>
+                        <Link href="/shop?category=bags" className="transition hover:text-[#850001]">Bags</Link>
+                        <Link href="/shop?category=belts" className="transition hover:text-[#850001]">Belts</Link>
                     </nav>
                     <span className="lg:hidden" aria-hidden="true" />
                     <Link href="/" className="font-display text-left text-[30px] tracking-[0.08em] text-black uppercase sm:text-center sm:text-[36px]" aria-label={retailStorefront.brandName + ' home'}>{retailStorefront.logoUrl ? <img src={retailStorefront.logoUrl} alt={retailStorefront.logoAlt} className="h-9 w-auto sm:mx-auto sm:h-20" /> : retailStorefront.brandName}</Link>
                     <nav className="ml-auto flex items-center justify-end gap-3 sm:gap-5">
                         {/* Desktop: search box always visible in the header. */}
-                        <form onSubmit={submitSearch} role="search" className="hidden h-11 w-[15rem] items-center rounded-full border border-black/15 bg-white pr-1 pl-4 transition focus-within:border-black/40 focus-within:ring-2 focus-within:ring-[#d80621]/15 lg:flex xl:w-[18rem]">
+                        <form onSubmit={submitSearch} role="search" className="hidden h-11 w-[15rem] items-center rounded-full border border-black/15 bg-white pr-1 pl-4 transition focus-within:border-black/40 focus-within:ring-2 focus-within:ring-[#850001]/15 lg:flex xl:w-[18rem]">
                             <input type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search products or SKU" aria-label="Search products" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-black/40" />
                             <button type="submit" aria-label="Search" className="grid size-9 shrink-0 place-items-center rounded-full text-black/60 transition hover:bg-black/5 hover:text-black"><SearchIcon /></button>
                         </form>
@@ -103,13 +103,13 @@ export default function RetailShell({ children }: PropsWithChildren) {
                             {searchOpen && (
                                 <form onSubmit={submitSearch} role="search" className="fixed inset-x-4 top-20 z-50 flex items-center gap-2 rounded-full bg-white p-1.5 shadow-2xl ring-1 ring-black/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[24rem]">
                                     <input ref={searchInputRef} type="search" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search wallets, bags, belts or SKU" aria-label="Search products" className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm outline-none" />
-                                    <button type="submit" className="rounded-full bg-[#d80621] px-5 py-2 text-sm font-bold text-white transition hover:bg-black">Search</button>
+                                    <button type="submit" className="rounded-full bg-[#850001] px-5 py-2 text-sm font-bold text-white transition hover:bg-black">Search</button>
                                 </form>
                             )}
                         </div>
                         {auth.user ? (
                             <div ref={menuRef} className="relative">
-                                <button onClick={() => { setMenuOpen(open => !open); setCartOpen(false); }} aria-label="Account menu" className="grid size-10 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#d80621] to-black text-sm font-black text-white transition hover:ring-2 hover:ring-[#d80621]/30">{auth.user.avatar ? <img src={auth.user.avatar} alt={auth.user.name} className="size-full object-cover" /> : initials(auth.user.name)}</button>
+                                <button onClick={() => { setMenuOpen(open => !open); setCartOpen(false); }} aria-label="Account menu" className="grid size-10 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#850001] to-black text-sm font-black text-white transition hover:ring-2 hover:ring-[#850001]/30">{auth.user.avatar ? <img src={auth.user.avatar} alt={auth.user.name} className="size-full object-cover" /> : initials(auth.user.name)}</button>
                                 {menuOpen && (
                                     <div className="absolute right-0 top-12 w-56 rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10">
                                         <div className="border-b border-black/5 px-3 py-2.5">
@@ -119,7 +119,7 @@ export default function RetailShell({ children }: PropsWithChildren) {
                                         <Link href="/account" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold transition hover:bg-black/5">My account</Link>
                                         <Link href="/account/orders" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold transition hover:bg-black/5">Orders</Link>
                                         <Link href="/account/addresses" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold transition hover:bg-black/5">Addresses</Link>
-                                        <button onClick={() => router.post('/account/logout')} className="mt-1 block w-full rounded-xl px-3 py-2.5 text-left text-sm font-bold text-[#d80621] transition hover:bg-[#d80621]/5">Sign out</button>
+                                        <button onClick={() => router.post('/account/logout')} className="mt-1 block w-full rounded-xl px-3 py-2.5 text-left text-sm font-bold text-[#850001] transition hover:bg-[#850001]/5">Sign out</button>
                                     </div>
                                 )}
                             </div>
@@ -132,13 +132,13 @@ export default function RetailShell({ children }: PropsWithChildren) {
                                     type="button"
                                     data-cart-target
                                     onClick={() => { setCartOpen(open => !open); setMenuOpen(false); }}
-                                    className="relative flex items-center gap-2 text-[15px] font-bold tracking-[0.14em] uppercase transition hover:text-[#d80621]"
+                                    className="relative flex items-center gap-2 text-[15px] font-bold tracking-[0.14em] uppercase transition hover:text-[#850001]"
                                     aria-label={`Bag with ${retailStorefront.cartCount} items`}
                                     aria-expanded={cartOpen}
                                     aria-controls="retail-header-cart-summary"
                                 >
                                     <BagIcon /><span className="hidden sm:inline">Bag</span>
-                                    <span className="absolute -top-2 -right-2 grid size-4 place-items-center rounded-full bg-[#d80621] text-[8px] text-white">{retailStorefront.cartCount}</span>
+                                    <span className="absolute -top-2 -right-2 grid size-4 place-items-center rounded-full bg-[#850001] text-[8px] text-white">{retailStorefront.cartCount}</span>
                                 </button>
 
                                 {cartOpen && (
@@ -148,7 +148,7 @@ export default function RetailShell({ children }: PropsWithChildren) {
                                                 <p className="font-display text-xl font-bold">Bag summary</p>
                                                 <p className="text-xs font-normal text-black/50">{retailStorefront.cartCount} {retailStorefront.cartCount === 1 ? 'item' : 'items'}</p>
                                             </div>
-                                            <Link href="/cart" onClick={() => setCartOpen(false)} className="text-xs font-bold text-[#d80621]">View bag</Link>
+                                            <Link href="/cart" onClick={() => setCartOpen(false)} className="text-xs font-bold text-[#850001]">View bag</Link>
                                         </div>
 
                                         <div className="max-h-80 divide-y divide-black/5 overflow-y-auto px-5">
@@ -181,7 +181,7 @@ export default function RetailShell({ children }: PropsWithChildren) {
                                 )}
                             </div>
                         ) : (
-                            <Link href="/cart" data-cart-target className="relative flex items-center gap-2 text-[15px] font-bold tracking-[0.14em] uppercase transition hover:text-[#d80621]">
+                            <Link href="/cart" data-cart-target className="relative flex items-center gap-2 text-[15px] font-bold tracking-[0.14em] uppercase transition hover:text-[#850001]">
                                 <BagIcon /><span className="hidden sm:inline">Bag</span>
                             </Link>
                         )}
@@ -191,7 +191,7 @@ export default function RetailShell({ children }: PropsWithChildren) {
             </header>
             {flash.status && <div className="border-b border-green-900/10 bg-green-50 px-6 py-3 text-center text-sm font-bold text-green-900">{flash.status}</div>}
             {children}
-            <footer className="border-t-4 border-[#d80621] bg-[#f5f5f5] px-6 py-14 text-black sm:py-20">
+            <footer className="border-t-4 border-[#850001] bg-[#f5f5f5] px-6 py-14 text-black sm:py-20">
                 <div className="mx-auto grid max-w-7xl gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
                     <div><p className="font-display text-3xl tracking-wide uppercase">{retailStorefront.brandName}</p>{retailStorefront.footer.description && <p className="mt-4 max-w-sm text-sm leading-6 text-black/55">{retailStorefront.footer.description}</p>}{retailStorefront.footer.address && <p className="mt-4 text-xs text-black/45">{retailStorefront.footer.address}</p>}</div>
                     <div><p className="text-[10px] font-bold tracking-[0.2em] uppercase">Customer care</p><div className="mt-5 flex flex-col gap-3 text-xs text-black/60">{retailStorefront.legalNavigation.map(item => <Link key={item.url} href={item.url} className="hover:text-black">{item.label}</Link>)}</div></div>

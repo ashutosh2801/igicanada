@@ -1,5 +1,6 @@
 import RetailShell from '../../components/RetailShell';
 import { getCountries } from '@countrystatecity/countries-browser';
+import { formatPhone, regionLabel, useRegions } from '../../lib/address';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { cloneElement, FormEvent, ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 
@@ -40,6 +41,7 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
     const payingOnline = form.data.payment_method === 'paypal' && paypalConfigured;
     // Canada/USA need a province/state (tax + shipping slabs); other countries ship as International.
     const domestic = ['CA', 'US'].includes(form.data.country_code.toUpperCase());
+    const regions = useRegions(form.data.country_code);
 
     useEffect(() => {
         let active = true;
@@ -89,7 +91,7 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
 
     function countryChanged(country: string) {
         const iso2 = countries.find(item => item.name === country)?.iso2 ?? '';
-        form.setData(data => ({ ...data, country, country_code: iso2 }));
+        form.setData(data => ({ ...data, country, country_code: iso2, province: '', phone: formatPhone(data.phone, iso2) }));
     }
 
     return (
@@ -114,14 +116,16 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                             </div>
                         )}
                         <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                            <Field label="Full name" error={form.errors.name}><input value={form.data.name} onChange={e => form.setData('name', e.target.value)} required /></Field>
-                            <Field label="Email" error={form.errors.email}><input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} required /></Field>
-                            <Field label="Phone" error={form.errors.phone}><input value={form.data.phone} onChange={e => form.setData('phone', e.target.value)} required /></Field>
+                            <Field label="Full name" error={form.errors.name}><input autoComplete="name" value={form.data.name} onChange={e => form.setData('name', e.target.value)} required /></Field>
+                            <Field label="Email" error={form.errors.email}><input type="email" autoComplete="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} required /></Field>
+                            <Field label="Phone" error={form.errors.phone}><input type="tel" inputMode="tel" autoComplete="tel" placeholder={domestic ? '416-555-0100' : '+33 1 23 45 67 89'} value={form.data.phone} onChange={e => form.setData('phone', formatPhone(e.target.value, form.data.country_code))} required /></Field>
                             <Field label="Country" error={form.errors.country}><select value={form.data.country} onChange={e => countryChanged(e.target.value)}>{countries.map(country => <option key={country.iso2} value={country.name}>{country.name}</option>)}{! countries.some(country => country.name === form.data.country) && <option value={form.data.country}>{form.data.country}</option>}</select></Field>
-                            <div className="sm:col-span-2"><Field label="Street address" error={form.errors.address}><input value={form.data.address} onChange={e => form.setData('address', e.target.value)} required /></Field></div>
-                            <Field label="City" error={form.errors.city}><input value={form.data.city} onChange={e => form.setData('city', e.target.value)} required /></Field>
-                            <Field label={domestic ? 'Province / State' : 'Region / County (optional)'} error={form.errors.province}><input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required={domestic} /></Field>
-                            <Field label="Postal / ZIP code" error={form.errors.postal_code}><input value={form.data.postal_code} onChange={e => form.setData('postal_code', e.target.value)} required /></Field>
+                            <div className="sm:col-span-2"><Field label="Street address" error={form.errors.address}><input autoComplete="address-line1" value={form.data.address} onChange={e => form.setData('address', e.target.value)} required /></Field></div>
+                            <Field label="City" error={form.errors.city}><input autoComplete="address-level2" value={form.data.city} onChange={e => form.setData('city', e.target.value)} required /></Field>
+                            <Field label={regionLabel(form.data.country_code)} error={form.errors.province}>{regions.length > 0
+                                ? <select value={form.data.province} onChange={e => form.setData('province', e.target.value)} required autoComplete="address-level1"><option value="">Select…</option>{regions.map(region => <option key={region.code} value={region.name}>{region.name}</option>)}{form.data.province && ! regions.some(region => region.name === form.data.province) && <option value={form.data.province}>{form.data.province}</option>}</select>
+                                : <input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required={domestic} autoComplete="address-level1" />}</Field>
+                            <Field label="Postal / ZIP code" error={form.errors.postal_code}><input autoComplete="postal-code" value={form.data.postal_code} onChange={e => form.setData('postal_code', e.target.value)} required /></Field>
                             <div className="sm:col-span-2"><Field label="Order notes (optional)" error={form.errors.notes}><textarea rows={4} value={form.data.notes} onChange={e => form.setData('notes', e.target.value)} /></Field></div>
                         </div>
                     </form>
@@ -135,11 +139,11 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                                         {item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-contain p-1" /> : <span className="text-[10px] font-bold text-stone-400">No image</span>}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-bold">{item.name}</p>
+                                        <p className="text-sm leading-snug font-bold">{item.name}</p>
                                         {item.option && <p className="text-xs text-stone-500">{item.option}</p>}
                                         <p className="mt-1 text-xs text-stone-500">Qty {item.quantity} × ${item.unitPrice}</p>
                                     </div>
-                                    <p className="self-center text-sm font-bold">${item.lineTotal}</p>
+                                    <p className="shrink-0 self-center text-sm font-bold">${item.lineTotal}</p>
                                 </li>
                             ))}
                         </ul>
@@ -149,11 +153,20 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                                 {quote.shippingTotal !== null
                                     ? <div className="mt-3 flex justify-between"><span>Shipping</span><strong>${quote.shippingTotal} CAD</strong></div>
                                     : <p className="mt-3 text-xs text-red-700">Shipping unavailable for this destination.</p>}
-                                {Number(quote.tax.amount) > 0 && <div className="mt-3 flex justify-between"><span>{quote.tax.label} ({(quote.tax.rate * 100).toFixed(2)}%)</span><strong>${quote.tax.amount} CAD</strong></div>}
+                                {Number(quote.tax.amount) > 0
+                                    ? <div className="mt-3 flex justify-between"><span>{quote.tax.label} ({(quote.tax.rate * 100).toFixed(quote.tax.rate * 100 % 1 === 0 ? 0 : 2)}%)</span><strong>${quote.tax.amount} CAD</strong></div>
+                                    : <div className="mt-3 flex justify-between"><span>Sales tax</span><strong>{domestic ? '$0.00 CAD' : 'Not applicable'}</strong></div>}
                                 <div className="mt-4 flex justify-between border-t border-leather-900/10 pt-4 text-base font-bold"><span>Total</span><strong>${quote.total} CAD</strong></div>
+                                <p className="mt-2 text-xs leading-5 text-stone-500">
+                                    {Number(quote.tax.amount) > 0
+                                        ? 'Prices are in Canadian dollars. Product prices exclude tax; tax is added above.'
+                                        : domestic
+                                            ? 'Prices are in Canadian dollars. No sales tax is charged on this order.'
+                                            : 'Prices are in Canadian dollars. Canadian sales tax does not apply to orders shipped outside Canada.'}
+                                </p>
                             </>
                         ) : (
-                            <p className="mt-4 text-sm leading-6 text-stone-600">{quoting ? 'Calculating shipping & tax…' : 'Enter your province/state to see shipping and tax.'}</p>
+                            <p className="mt-4 text-sm leading-6 text-stone-600">{quoting ? 'Calculating shipping & tax…' : (domestic ? 'Select your province or state to see shipping and tax.' : 'Calculating shipping…')}</p>
                         )}
                         {! domestic && form.data.country_code && (
                             <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 ring-1 ring-amber-200">
@@ -164,10 +177,10 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                         {paymentMethods.length > 0 && (
                             <fieldset className="mt-6">
                                 <legend className="text-sm font-bold">Payment method</legend>
-                                <div className={`mt-3 grid gap-3 ${paymentMethods.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+                                <div className="mt-3 grid gap-3">
                                     {paymentMethods.map(method => (
-                                        <label key={method.id} className={`flex gap-3 rounded-2xl border px-4 py-4 transition ${form.data.payment_method === method.id ? 'border-leather-700 bg-white' : 'border-leather-900/15 bg-white'} ${paymentMethods.length > 1 ? 'cursor-pointer' : 'cursor-default'}`}>
-                                            <input type="radio" name="payment_method" value={method.id} checked={form.data.payment_method === method.id} onChange={() => form.setData('payment_method', method.id)} className="mt-1 size-4 accent-leather-700" />
+                                        <label key={method.id} className={`flex gap-3 rounded-2xl border px-4 py-4 transition ${form.data.payment_method === method.id ? 'border-leather-700 bg-white' : 'border-leather-900/15 bg-white'} cursor-pointer hover:border-leather-700`}>
+                                            <input type="radio" name="payment_method" value={method.id} checked={form.data.payment_method === method.id} onChange={() => form.setData('payment_method', method.id)} className="mt-1 size-4 shrink-0 cursor-pointer accent-leather-700" />
                                             <span className="text-sm">
                                                 <span className="block font-bold">{method.label}</span>
                                                 <span className="mt-1 block text-xs leading-5 text-stone-500">{method.description}</span>
