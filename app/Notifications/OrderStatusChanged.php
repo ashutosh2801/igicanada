@@ -23,7 +23,7 @@ class OrderStatusChanged extends Notification
         $status = str($this->order->status)->replace('_', ' ')->title();
         $message = (new MailMessage)
             ->subject("Order {$this->order->order_number}: {$status}")
-            ->greeting("Hello {$this->order->user->name},")
+            ->greeting('Hello '.($this->order->user?->name ?: data_get($this->order->shipping_address, 'name', 'there')).',')
             ->line("Your order status is now {$status}.")
             ->line('Current total: $'.$this->order->total.' '.$this->order->currency);
 
@@ -32,7 +32,9 @@ class OrderStatusChanged extends Notification
         }
 
         return $message
-            ->action('View order', route('orders.show', $this->order))
-            ->line('Please contact IGI Canada if you have any questions.');
+            ->action('View order', $this->order->customerUrl())
+            ->line($this->order->sales_channel === 'retail'
+                ? 'Please contact us if you have any questions.'
+                : 'Please contact IGI Canada if you have any questions.');
     }
 }

@@ -14,10 +14,21 @@ class OrderController extends Controller
     public function show(Request $request, Order $order, PayPalService $paypal): Response
     {
         $user = $request->user();
+        $sessionOrders = $request->session()->get('retail_order_ids', []);
         $allowed = $order->sales_channel === 'retail'
             && (($user && $order->user_id === $user->id)
-                || in_array($order->id, $request->session()->get('retail_order_ids', []), true));
+                // Guest order placed with the same email as the signed-in customer.
+                || ($user && $order->user_id === null && filled($order->customer_email)
+                    && strcasecmp((string) $order->customer_email, (string) $user->email) === 0)
+                || in_array($order->id, $sessionOrders, true)
+                // Signed "View order" link from the order emails.
+                || $request->hasValidSignature());
         abort_unless($allowed, 404);
+
+        // Remember it so PayPal pay/return works in this browser too.
+        if (! in_array($order->id, $sessionOrders, true)) {
+            $request->session()->put('retail_order_ids', [...$sessionOrders, $order->id]);
+        }
         $order->load('items');
 
         return Inertia::render('Orders/Show', [

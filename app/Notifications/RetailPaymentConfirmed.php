@@ -25,6 +25,7 @@ class RetailPaymentConfirmed extends Notification
             ->greeting('Payment received')
             ->line('Your Leather Wallets Canada order is now being prepared.')
             ->line('Paid total: $'.$this->order->total.' '.$this->order->currency)
-            ->line('Order number: '.$this->order->order_number);
+            ->line('Order number: '.$this->order->order_number)
+            ->action('View order', $this->order->customerUrl());
     }
 }

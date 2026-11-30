@@ -36,6 +36,7 @@ class RetailOrderSubmitted extends Notification
                 : 'Your order has been received. Our team will contact you with payment instructions.')
             ->line('Order total: $'.$this->order->total.' '.$this->order->currency)
             ->line('Order number: '.$this->order->order_number)
+            ->action('View order', $this->order->customerUrl())
             ->attachData($pdf, "IGI-Canada-{$this->order->order_number}.pdf", [
                 'mime' => 'application/pdf',
             ])

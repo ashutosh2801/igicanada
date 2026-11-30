@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -47,5 +48,19 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Link a customer can open to view this order. Retail orders get a signed
+     * link (valid 60 days) so guests can open it from any browser or device;
+     * it points at the retail site of the current request when there is one.
+     */
+    public function customerUrl(): string
+    {
+        if ($this->sales_channel === 'retail') {
+            return URL::temporarySignedRoute('retail.orders.show', now()->addDays(60), ['order' => $this->getKey()]);
+        }
+
+        return route('orders.show', $this);
     }
 }
