@@ -27,7 +27,11 @@ class PayPalService
             ->latest()
             ->first();
 
-        if ($existing && $approvalUrl = data_get($existing->provider_metadata, 'approval_url')) {
+        // Reuse an earlier PayPal order only if it returns to the same website
+        // (leatherwallets / walletsandbelts / igicanada) the customer is on now.
+        if ($existing
+            && data_get($existing->provider_metadata, 'return_url') === $this->returnUrl($order)
+            && $approvalUrl = data_get($existing->provider_metadata, 'approval_url')) {
             return $approvalUrl;
         }
 
@@ -38,7 +42,7 @@ class PayPalService
             'amount' => $order->total,
             'currency' => $order->currency,
             'status' => 'created',
-            'provider_metadata' => ['approval_url' => $remote['approval_url']],
+            'provider_metadata' => ['approval_url' => $remote['approval_url'], 'return_url' => $this->returnUrl($order)],
         ]);
 
         return (string) data_get($payment->provider_metadata, 'approval_url');
@@ -48,7 +52,7 @@ class PayPalService
     {
         $retail = $order->sales_channel === 'retail';
         $response = $this->client()
-            ->withHeaders(['PayPal-Request-Id' => 'igi-create-'.$order->id.'-'.$order->updated_at->timestamp])
+            ->withHeaders(['PayPal-Request-Id' => 'igi-create-'.$order->id.'-'.$order->updated_at->timestamp.'-'.substr(sha1($this->returnUrl($order)), 0, 8)])
             ->post($this->baseUrl().'/v2/checkout/orders', [
                 'intent' => 'CAPTURE',
                 'purchase_units' => [[
@@ -64,7 +68,7 @@ class PayPalService
                     'brand_name' => $retail ? 'Leather Wallets Canada' : 'IGI Canada',
                     'shipping_preference' => 'NO_SHIPPING',
                     'user_action' => 'PAY_NOW',
-                    'return_url' => route($retail ? 'retail.paypal.return' : 'paypal.return'),
+                    'return_url' => $this->returnUrl($order),
                     'cancel_url' => route($retail ? 'retail.paypal.cancel' : 'paypal.cancel'),
                 ],
             ]);
@@ -77,6 +81,12 @@ class PayPalService
         }
 
         return ['id' => $data['id'], 'status' => $data['status'] ?? 'CREATED', 'approval_url' => $approvalUrl];
+    }
+
+    /** Return URL on the website the customer is currently using. */
+    private function returnUrl(Order $order): string
+    {
+        return route($order->sales_channel === 'retail' ? 'retail.paypal.return' : 'paypal.return');
     }
 
     public function captureOrder(string $providerOrderId, int $paymentId): array

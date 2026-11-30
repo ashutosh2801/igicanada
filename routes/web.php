@@ -104,14 +104,18 @@ $retailRoutes = function (): void {
     Route::get('/payments/paypal/cancel', [PayPalController::class, 'cancel'])->name('paypal.cancel');
 };
 
-// Register the retail storefront on every served retail domain. Siblings are
-// registered first so that absolute route('retail.*') URLs resolve to the
-// canonical retail domain.
-foreach (array_reverse(StorefrontContext::retailServedDomains()) as $retailDomain) {
-    Route::domain($retailDomain)
-        ->name('retail.')
-        ->group($retailRoutes);
-}
+// Register the retail storefront once for all served retail domains
+// (leatherwallets.ca, walletsandbelts.com, ...). The host is a route parameter,
+// and DetectStorefront sets it as the URL default for the current request, so
+// route('retail.*') links and redirects stay on the site the customer is using
+// (e.g. PayPal returns to the same website the payment started on).
+Route::domain('{storefront_host}')
+    ->where(['storefront_host' => implode('|', array_map(
+        fn (string $domain): string => str_replace('.', '\.', strtolower($domain)),
+        StorefrontContext::retailServedDomains(),
+    ))])
+    ->name('retail.')
+    ->group($retailRoutes);
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
