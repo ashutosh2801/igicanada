@@ -39,7 +39,8 @@ class RetailOrderAccessTest extends TestCase
         // Signed "View order" link from the email works from any browser.
         $signed = $order->customerUrl();
         $this->assertStringStartsWith("https://leatherwallets.ca/orders/{$order->id}?expires=", $signed);
-        $this->get($signed)->assertOk();
+        $this->get($signed)->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Account/OrderShow', false)->where('order.id', $order->id));
 
         // Afterwards the order is remembered in this browser's session.
         $this->get("https://leatherwallets.ca/orders/{$order->id}")->assertOk();
@@ -71,5 +72,22 @@ class RetailOrderAccessTest extends TestCase
 
         $this->assertSame('View order', $mail->actionText);
         $this->get($mail->actionUrl)->assertOk();
+    }
+
+    public function test_every_retail_inertia_page_has_a_component_file(): void
+    {
+        // A missing component renders a blank page in the browser, so guard against it.
+        $missing = collect(glob(app_path('Http/Controllers/Retail/*.php')))
+            ->flatMap(function (string $file): array {
+                preg_match_all("/Inertia::render\\('([^']+)'/", (string) file_get_contents($file), $matches);
+
+                return $matches[1];
+            })
+            ->unique()
+            ->reject(fn (string $page): bool => is_file(resource_path("js/retail/pages/{$page}.tsx")))
+            ->values()
+            ->all();
+
+        $this->assertSame([], $missing, 'Retail pages rendered without a component file: '.implode(', ', $missing));
     }
 }

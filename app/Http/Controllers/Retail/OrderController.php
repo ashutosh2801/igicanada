@@ -31,7 +31,7 @@ class OrderController extends Controller
         }
         $order->load('items');
 
-        return Inertia::render('Orders/Show', [
+        return Inertia::render('Account/OrderShow', [
             'order' => [
                 'id' => $order->id,
                 'number' => $order->order_number,
