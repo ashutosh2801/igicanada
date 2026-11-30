@@ -73,7 +73,7 @@ class CustomerEmail extends Page
                         ->required()
                         ->extraAttributes(['style' => 'max-height: 24rem; overflow-y: auto;'])
                         ->columnSpanFull()
-                        ->helperText('Tick one or more customers. Administrators are never included.'),
+                        ->helperText('Only active (approved) customers are listed. Suspended, pending and deleted customers are hidden.'),
                 ])->columns(1)->columnSpan(['default' => 1, 'lg' => 2]),
                 Section::make('Template and attachments')->schema([
                     Select::make('template_id')
@@ -136,6 +136,7 @@ class CustomerEmail extends Page
         $users = User::query()
             ->whereIn('account_type', [$channel])
             ->whereIn('id', $data['user_ids'])
+            ->where('approval_status', 'approved')
             ->whereNotNull('email')
             ->get();
 
@@ -191,6 +192,8 @@ class CustomerEmail extends Page
     {
         return User::query()
             ->where('account_type', $channel)
+            // Only active customers: approved (not pending/suspended/rejected); deleted ones are excluded by soft deletes.
+            ->where('approval_status', 'approved')
             ->whereNotNull('email')
             ->with('resellerProfile:id,user_id,company')
             ->orderBy('name')
