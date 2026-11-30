@@ -23,7 +23,7 @@ class UsersTable
     {
         return $table
             ->striped()
-            ->modifyQueryUsing(fn ($query) => $query->with(['resellerProfile', 'priceTier']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['resellerProfile']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
@@ -38,7 +38,6 @@ class UsersTable
                     ->searchable()
                     ->visible(fn (): bool => AdminStorefront::showsWholesaleFields()),
                 TextColumn::make('email')->searchable(),
-                TextColumn::make('email_verified_at')->label('Email verified')->dateTime()->placeholder('Not verified'),
                 TextColumn::make('approval_status')
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
@@ -47,9 +46,6 @@ class UsersTable
                         'rejected' => 'danger',
                         default => 'danger',
                     })
-                    ->visible(fn (): bool => AdminStorefront::showsWholesaleFields()),
-                TextColumn::make('priceTier.name')
-                    ->label('Price tier')
                     ->visible(fn (): bool => AdminStorefront::showsWholesaleFields()),
                 TextColumn::make('created_at')->dateTime()->sortable(),
             ])
