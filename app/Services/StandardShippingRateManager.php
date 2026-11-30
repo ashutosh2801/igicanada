@@ -28,7 +28,7 @@ class StandardShippingRateManager
             'rates' => ['required', 'array', 'min:1'],
             'rates.*.id' => ['required', 'integer', 'distinct', Rule::exists('standard_shipping_rates', 'id')],
             'rates.*.sales_channel' => ['required', Rule::in(['wholesale', 'retail', 'walletsandbelts'])],
-            'rates.*.country' => ['required', Rule::in(['CA', 'US'])],
+            'rates.*.country' => ['required', Rule::in(['CA', 'US', 'INTL'])],
             'rates.*.name' => ['required', 'string', 'max:100'],
             'rates.*.min_order_amount' => ['required', 'numeric', 'min:0'],
             'rates.*.max_order_amount' => ['required', 'numeric', 'min:0'],
@@ -37,6 +37,12 @@ class StandardShippingRateManager
         ])->validate()['rates'];
 
         foreach ($data as $index => $rate) {
+            if ($rate['country'] === 'INTL' && $rate['sales_channel'] === 'wholesale') {
+                throw ValidationException::withMessages([
+                    "rates.{$index}.country" => 'International shipping is available for the retail websites only.',
+                ]);
+            }
+
             if ((float) $rate['max_order_amount'] < (float) $rate['min_order_amount']) {
                 throw ValidationException::withMessages([
                     "rates.{$index}.max_order_amount" => 'Maximum order amount must be greater than or equal to the minimum amount.',

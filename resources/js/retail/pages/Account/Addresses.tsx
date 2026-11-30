@@ -1,6 +1,7 @@
 import AccountShell from '../../components/AccountShell';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEvent, ReactElement, cloneElement, useState } from 'react';
+import { getCountries } from '@countrystatecity/countries-browser';
+import { FormEvent, ReactElement, cloneElement, useEffect, useState } from 'react';
 
 type Address = { id: string; name: string; email: string | null; phone: string; address: string; city: string; province: string; country: string; country_code: string | null; postal_code: string; is_primary: boolean };
 type SharedProps = { flash?: { status?: string | null } };
@@ -82,8 +83,23 @@ function AddressForm({ editing, onDone }: { editing: Address | null; onDone: () 
         }
     }
 
+    const [countries, setCountries] = useState<{ name: string; iso2: string }[]>([{ name: 'Canada', iso2: 'CA' }, { name: 'United States', iso2: 'US' }]);
+    const domestic = ['CA', 'US'].includes((form.data.country_code ?? '').toUpperCase());
+
+    useEffect(() => {
+        let active = true;
+        getCountries().then((list) => {
+            if (!active) return;
+            const all = list.map((country) => ({ name: country.name, iso2: country.iso2 }));
+            setCountries([...all.filter((c) => c.iso2 === 'CA' || c.iso2 === 'US'), ...all.filter((c) => c.iso2 !== 'CA' && c.iso2 !== 'US')]);
+        });
+
+        return () => { active = false; };
+    }, []);
+
     function countryChanged(country: string) {
-        form.setData(data => ({ ...data, country, country_code: country === 'Canada' ? 'CA' : 'US' }));
+        const iso2 = countries.find(item => item.name === country)?.iso2 ?? '';
+        form.setData(data => ({ ...data, country, country_code: iso2 }));
     }
 
     return (
@@ -93,11 +109,11 @@ function AddressForm({ editing, onDone }: { editing: Address | null; onDone: () 
                 <Field label="Full name" error={form.errors.name}><input value={form.data.name} onChange={e => form.setData('name', e.target.value)} required /></Field>
                 <Field label="Email (optional)" error={form.errors.email}><input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} /></Field>
                 <Field label="Phone" error={form.errors.phone}><input value={form.data.phone} onChange={e => form.setData('phone', e.target.value)} required /></Field>
-                <Field label="Country" error={form.errors.country}><select value={form.data.country} onChange={e => countryChanged(e.target.value)}><option>Canada</option><option>United States</option></select></Field>
+                <Field label="Country" error={form.errors.country}><select value={form.data.country} onChange={e => countryChanged(e.target.value)}>{countries.map(country => <option key={country.iso2} value={country.name}>{country.name}</option>)}{! countries.some(country => country.name === form.data.country) && <option value={form.data.country}>{form.data.country}</option>}</select></Field>
                 <div className="sm:col-span-2"><Field label="Street address" error={form.errors.address}><input value={form.data.address} onChange={e => form.setData('address', e.target.value)} required /></Field></div>
                 <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
                     <Field label="City" error={form.errors.city}><input value={form.data.city} onChange={e => form.setData('city', e.target.value)} required /></Field>
-                    <Field label="Province / State" error={form.errors.province}><input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required /></Field>
+                    <Field label={domestic ? 'Province / State' : 'Region / County (optional)'} error={form.errors.province}><input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required={domestic} /></Field>
                     <Field label="Postal / ZIP code" error={form.errors.postal_code}><input value={form.data.postal_code} onChange={e => form.setData('postal_code', e.target.value)} required /></Field>
                 </div>
                 <label className="flex items-center gap-2 text-sm font-bold sm:col-span-2">

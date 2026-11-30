@@ -1,4 +1,5 @@
 import RetailShell from '../../components/RetailShell';
+import { getCountries } from '@countrystatecity/countries-browser';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { cloneElement, FormEvent, ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 
@@ -10,6 +11,7 @@ type SavedAddress = { id: string; name: string; email: string | null; phone: str
 
 export default function Checkout({ subtotal, paypalConfigured, paymentMethods, defaultPaymentMethod, items, addresses }: { subtotal: string; paypalConfigured: boolean; paymentMethods: PaymentMethod[]; defaultPaymentMethod: 'paypal' | 'manual'; items: CartItem[]; addresses: SavedAddress[] }) {
     const { flash } = usePage<SharedProps>().props;
+    const [countries, setCountries] = useState<{ name: string; iso2: string }[]>([{ name: 'Canada', iso2: 'CA' }, { name: 'United States', iso2: 'US' }]);
     const form = useForm({ name: '', email: '', phone: '', address: '', city: '', province: '', country: 'Canada', country_code: 'CA', postal_code: '', notes: '', payment_method: defaultPaymentMethod });
     const [selectedAddressId, setSelectedAddressId] = useState<string>(addresses.find(a => a.is_primary)?.id ?? '');
 
@@ -36,13 +38,27 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
     }
     const selectedMethod = paymentMethods.find(method => method.id === form.data.payment_method) ?? paymentMethods[0];
     const payingOnline = form.data.payment_method === 'paypal' && paypalConfigured;
+    // Canada/USA need a province/state (tax + shipping slabs); other countries ship as International.
+    const domestic = ['CA', 'US'].includes(form.data.country_code.toUpperCase());
+
+    useEffect(() => {
+        let active = true;
+        getCountries().then((list) => {
+            if (!active) return;
+            const all = list.map((country) => ({ name: country.name, iso2: country.iso2 }));
+            const first = all.filter((country) => country.iso2 === 'CA' || country.iso2 === 'US');
+            setCountries([...first, ...all.filter((country) => country.iso2 !== 'CA' && country.iso2 !== 'US')]);
+        });
+
+        return () => { active = false; };
+    }, []);
     const [quote, setQuote] = useState<Quote | null>(null);
     const [quoting, setQuoting] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
 
     const fetchQuote = useCallback(() => {
         abortRef.current?.abort();
-        if (! form.data.province.trim()) {
+        if (! form.data.country_code || (domestic && ! form.data.province.trim())) {
             setQuote(null);
             return;
         }
@@ -59,7 +75,7 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
         }).then((res) => res.json()).then((data: Quote) => setQuote(data)).catch((err) => {
             if (err.name !== 'AbortError') setQuote(null);
         }).finally(() => setQuoting(false));
-    }, [form.data.country, form.data.country_code, form.data.province]);
+    }, [form.data.country, form.data.country_code, form.data.province, domestic]);
 
     useEffect(() => {
         const handle = setTimeout(fetchQuote, 400);
@@ -72,7 +88,8 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
     }
 
     function countryChanged(country: string) {
-        form.setData(data => ({ ...data, country, country_code: country === 'Canada' ? 'CA' : 'US' }));
+        const iso2 = countries.find(item => item.name === country)?.iso2 ?? '';
+        form.setData(data => ({ ...data, country, country_code: iso2 }));
     }
 
     return (
@@ -100,10 +117,10 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                             <Field label="Full name" error={form.errors.name}><input value={form.data.name} onChange={e => form.setData('name', e.target.value)} required /></Field>
                             <Field label="Email" error={form.errors.email}><input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} required /></Field>
                             <Field label="Phone" error={form.errors.phone}><input value={form.data.phone} onChange={e => form.setData('phone', e.target.value)} required /></Field>
-                            <Field label="Country" error={form.errors.country}><select value={form.data.country} onChange={e => countryChanged(e.target.value)}><option>Canada</option><option>United States</option></select></Field>
+                            <Field label="Country" error={form.errors.country}><select value={form.data.country} onChange={e => countryChanged(e.target.value)}>{countries.map(country => <option key={country.iso2} value={country.name}>{country.name}</option>)}{! countries.some(country => country.name === form.data.country) && <option value={form.data.country}>{form.data.country}</option>}</select></Field>
                             <div className="sm:col-span-2"><Field label="Street address" error={form.errors.address}><input value={form.data.address} onChange={e => form.setData('address', e.target.value)} required /></Field></div>
                             <Field label="City" error={form.errors.city}><input value={form.data.city} onChange={e => form.setData('city', e.target.value)} required /></Field>
-                            <Field label="Province / State" error={form.errors.province}><input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required /></Field>
+                            <Field label={domestic ? 'Province / State' : 'Region / County (optional)'} error={form.errors.province}><input value={form.data.province} onChange={e => form.setData('province', e.target.value)} required={domestic} /></Field>
                             <Field label="Postal / ZIP code" error={form.errors.postal_code}><input value={form.data.postal_code} onChange={e => form.setData('postal_code', e.target.value)} required /></Field>
                             <div className="sm:col-span-2"><Field label="Order notes (optional)" error={form.errors.notes}><textarea rows={4} value={form.data.notes} onChange={e => form.setData('notes', e.target.value)} /></Field></div>
                         </div>
@@ -137,6 +154,11 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                             </>
                         ) : (
                             <p className="mt-4 text-sm leading-6 text-stone-600">{quoting ? 'Calculating shipping & tax…' : 'Enter your province/state to see shipping and tax.'}</p>
+                        )}
+                        {! domestic && form.data.country_code && (
+                            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 ring-1 ring-amber-200">
+                                International order: import duties and local taxes (e.g. VAT) are not included and are paid by the recipient on delivery.
+                            </p>
                         )}
 
                         {paymentMethods.length > 0 && (

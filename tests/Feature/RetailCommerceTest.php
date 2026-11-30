@@ -132,7 +132,7 @@ class RetailCommerceTest extends TestCase
         [, $variant] = $this->retailProduct();
 
         $this->post('https://leatherwallets.ca/cart/items', ['variant_id' => $variant->id, 'quantity' => 1]);
-        $this->post('https://leatherwallets.ca/checkout', $this->checkoutData())
+        $this->post('https://leatherwallets.ca/checkout', $this->checkoutData('paypal'))
             ->assertRedirect('https://sandbox.paypal.test/retail-approval');
 
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders')
@@ -142,6 +142,56 @@ class RetailCommerceTest extends TestCase
 
         $this->assertDatabaseHas('orders', ['sales_channel' => 'retail', 'payment_method' => 'paypal']);
         $this->assertDatabaseHas('payments', ['provider_order_id' => 'RETAIL-PAYPAL-1']);
+    }
+
+    public function test_paypal_returns_to_the_same_retail_website_the_payment_started_on(): void
+    {
+        Notification::fake();
+        config()->set('services.paypal', [
+            'mode' => 'sandbox',
+            'client_id' => 'retail-client',
+            'client_secret' => 'retail-secret',
+            'webhook_id' => 'retail-webhook',
+        ]);
+        Http::fake([
+            '*/v1/oauth2/token' => Http::response(['access_token' => 'retail-token', 'expires_in' => 3600]),
+            '*/v2/checkout/orders' => Http::response([
+                'id' => 'WB-PAYPAL-1',
+                'status' => 'CREATED',
+                'links' => [['rel' => 'approve', 'href' => 'https://sandbox.paypal.test/wb-approval']],
+            ], 201),
+        ]);
+        [, $variant] = $this->retailProduct();
+
+        // Customer shops and pays on walletsandbelts.com, not leatherwallets.ca.
+        $this->post('https://walletsandbelts.com/cart/items', ['variant_id' => $variant->id, 'quantity' => 1]);
+        $this->post('https://walletsandbelts.com/checkout', $this->checkoutData('paypal'))
+            ->assertRedirect('https://sandbox.paypal.test/wb-approval');
+
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders')
+            && data_get($request->data(), 'application_context.return_url') === 'https://walletsandbelts.com/payments/paypal/return'
+            && data_get($request->data(), 'application_context.cancel_url') === 'https://walletsandbelts.com/payments/paypal/cancel');
+
+        $order = Order::query()->sole();
+        $total = number_format((float) $order->total, 2, '.', '');
+        Http::fake([
+            '*/v2/checkout/orders/WB-PAYPAL-1/capture' => Http::response([
+                'id' => 'WB-PAYPAL-1',
+                'status' => 'COMPLETED',
+                'payer' => ['email_address' => 'buyer@example.com'],
+                'purchase_units' => [['payments' => ['captures' => [[
+                    'id' => 'CAPTURE-WB-1',
+                    'status' => 'COMPLETED',
+                    'amount' => ['value' => $total, 'currency_code' => 'CAD'],
+                ]]]]],
+            ]),
+        ]);
+
+        // PayPal sends the customer back to walletsandbelts.com, and they stay there.
+        $this->get('https://walletsandbelts.com/payments/paypal/return?token=WB-PAYPAL-1')
+            ->assertRedirect('https://walletsandbelts.com/orders/'.$order->id);
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
     }
 
     public function test_registered_store_charges_destination_hst_on_products_and_shipping(): void
@@ -190,9 +240,10 @@ class RetailCommerceTest extends TestCase
         return [$product, $variant];
     }
 
-    private function checkoutData(): array
+    private function checkoutData(string $paymentMethod = 'manual'): array
     {
         return [
+            'payment_method' => $paymentMethod,
             'name' => 'Retail Customer',
             'email' => 'customer@example.com',
             'phone' => '416-555-0100',

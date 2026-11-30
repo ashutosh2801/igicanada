@@ -46,10 +46,12 @@ class CheckoutController extends Controller
         RetailTaxService $taxes,
     ): Response {
         $data = $request->validate([
-            'country' => ['required', 'string', 'in:Canada,United States'],
-            'country_code' => ['required', 'string', 'in:CA,US'],
-            'province' => ['required', 'string', 'max:100'],
+            'country' => ['required', 'string', 'max:100'],
+            'country_code' => ['required', 'string', 'size:2', 'alpha'],
+            // Province/state is needed for Canada (tax) and the USA; optional elsewhere.
+            'province' => ['required_if:country_code,CA,US,ca,us', 'nullable', 'string', 'max:100'],
         ]);
+        $data['province'] = (string) ($data['province'] ?? '');
 
         $cart = $retailCart->find($request)?->load('items.variant');
         if (! $cart || $cart->items->isEmpty()) {
@@ -139,13 +141,15 @@ class CheckoutController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:300'],
             'city' => ['required', 'string', 'max:100'],
-            'province' => ['required', 'string', 'max:100'],
-            'country' => ['required', 'string', 'in:Canada,United States'],
-            'country_code' => ['required', 'string', 'in:CA,US'],
+            // Province/state is needed for Canada (tax) and the USA; optional elsewhere.
+            'province' => ['required_if:country_code,CA,US,ca,us', 'nullable', 'string', 'max:100'],
+            'country' => ['required', 'string', 'max:100'],
+            'country_code' => ['required', 'string', 'size:2', 'alpha'],
             'postal_code' => ['required', 'string', 'max:20'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['required', 'string', 'in:paypal,manual'],
         ]);
+        $data['province'] = (string) ($data['province'] ?? '');
 
         if ($data['payment_method'] === 'paypal' && ! $paypal->configured()) {
             throw ValidationException::withMessages(['payment_method' => 'Online payment is currently unavailable. Please choose another option.']);
@@ -268,12 +272,14 @@ $shippingRate = $shipping->quote($subtotal, $data['country'], $data['country_cod
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:300'],
             'city' => ['required', 'string', 'max:100'],
-            'province' => ['required', 'string', 'max:100'],
-            'country' => ['required', 'string', 'in:Canada,United States'],
-            'country_code' => ['required', 'string', 'in:CA,US'],
+            // Province/state is needed for Canada (tax) and the USA; optional elsewhere.
+            'province' => ['required_if:country_code,CA,US,ca,us', 'nullable', 'string', 'max:100'],
+            'country' => ['required', 'string', 'max:100'],
+            'country_code' => ['required', 'string', 'size:2', 'alpha'],
             'postal_code' => ['required', 'string', 'max:20'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['province'] = (string) ($data['province'] ?? '');
 
         $cart = $retailCart->find($request)?->load('items.variant.product');
         if (! $cart || $cart->items->isEmpty()) {

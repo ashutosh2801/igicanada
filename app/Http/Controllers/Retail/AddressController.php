@@ -105,18 +105,22 @@ class AddressController extends Controller
 
     protected function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email:rfc', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:300'],
             'city' => ['required', 'string', 'max:100'],
-            'province' => ['required', 'string', 'max:100'],
+            // Province/state is needed for Canada and the USA; optional elsewhere.
+            'province' => ['required_if:country_code,CA,US,ca,us', 'nullable', 'string', 'max:100'],
             'country' => ['required', 'string', 'max:100'],
             'country_code' => ['nullable', 'string', 'size:2', 'alpha'],
             'postal_code' => ['required', 'string', 'max:20'],
             'is_primary' => ['nullable', 'boolean'],
         ]);
+        $data['province'] = (string) ($data['province'] ?? '');
+
+        return $data;
     }
 
     protected function presentDb($addresses): array

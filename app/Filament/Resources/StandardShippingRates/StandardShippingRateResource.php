@@ -46,10 +46,17 @@ class StandardShippingRateResource extends Resource
     /** @return array<string, string> */
     public static function countries(): array
     {
-        return [
+        $countries = [
             'CA' => 'Canada',
             'US' => 'USA',
         ];
+
+        // International (every country outside Canada/USA) is offered by the retail websites only.
+        if (AdminStorefront::current() !== 'wholesale') {
+            $countries['INTL'] = 'International';
+        }
+
+        return $countries;
     }
 
     public static function getEloquentQuery(): Builder
@@ -67,6 +74,7 @@ class StandardShippingRateResource extends Resource
                     'retail' => 'Leather Wallets',
                     'walletsandbelts' => 'Wallets and Belts',
                 ])
+                ->live()
                 ->required()
                 ->visible(fn (): bool => AdminStorefront::current() === 'all')
                 ->dehydratedWhenHidden()
@@ -76,7 +84,10 @@ class StandardShippingRateResource extends Resource
                     default => 'wholesale',
                 }),
             Select::make('country')
-                ->options(static::countries())
+                ->options(fn (Get $get): array => ($get('sales_channel') ?? 'wholesale') === 'wholesale'
+                    ? array_diff_key(static::countries(), ['INTL' => true])
+                    : static::countries())
+                ->helperText('International = any country outside Canada and the USA (retail websites only).')
                 ->required()
                 ->native(false)
                 ->default(static fn (): ?string => static::requestedCountry()),
