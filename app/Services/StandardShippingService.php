@@ -25,7 +25,8 @@ class StandardShippingService
         if ($rate) {
             return [
                 'code' => 'STANDARD',
-                'name' => $rate->name,
+                // Customers see "Shipping"; the slab label (e.g. "Up to $100") is for admin only.
+                'name' => 'Shipping',
                 'price' => number_format((float) $rate->charge, 2, '.', ''),
             ];
         }

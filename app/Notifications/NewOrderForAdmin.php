@@ -28,7 +28,7 @@ class NewOrderForAdmin extends Notification
             ->line(($retail ? 'Retail customer' : 'Wholesale account').": {$customer}")
             ->line('Checkout option: '.($this->order->payment_method === 'paypal' ? 'PayPal' : ($retail ? 'Manual payment' : 'Order enquiry')))
             ->line('Product subtotal: $'.$this->order->subtotal.' '.$this->order->currency)
-            ->line('Standard Shipping ('.$this->order->shipping_service.'): $'.$this->order->shipping_total.' '.$this->order->currency)
+            ->line('Shipping: $'.$this->order->shipping_total.' '.$this->order->currency)
             ->line('Order total: $'.$this->order->total.' '.$this->order->currency)
             ->action('Review order', url('/admin/orders/'.$this->order->id.'/edit'));
     }

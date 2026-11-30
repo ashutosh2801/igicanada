@@ -68,7 +68,8 @@ class StandardShippingServiceTest extends TestCase
 
         $quote = app(StandardShippingService::class)->quote(150, 'Canada', 'CA');
 
-        $this->assertSame('$110 to $180', $quote['name']);
+        // Customers see "Shipping"; the price confirms the edited slab was used.
+        $this->assertSame('Shipping', $quote['name']);
         $this->assertSame('24.95', $quote['price']);
     }
 
@@ -117,7 +118,7 @@ class StandardShippingServiceTest extends TestCase
         app(StandardShippingRateManager::class)->update($rates);
 
         $quote = app(StandardShippingService::class)->quote(110, 'Canada', 'CA');
-        $this->assertSame('$110 to $200', $quote['name']);
+        $this->assertSame('Shipping', $quote['name']);
         $this->assertSame('30.95', $quote['price']);
     }
 }

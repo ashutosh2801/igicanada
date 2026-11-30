@@ -147,7 +147,7 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                         {quote ? (
                             <>
                                 {quote.shippingTotal !== null
-                                    ? <div className="mt-3 flex justify-between"><span>{quote.shippingName || 'Shipping'}</span><strong>${quote.shippingTotal} CAD</strong></div>
+                                    ? <div className="mt-3 flex justify-between"><span>Shipping</span><strong>${quote.shippingTotal} CAD</strong></div>
                                     : <p className="mt-3 text-xs text-red-700">Shipping unavailable for this destination.</p>}
                                 {Number(quote.tax.amount) > 0 && <div className="mt-3 flex justify-between"><span>{quote.tax.label} ({(quote.tax.rate * 100).toFixed(2)}%)</span><strong>${quote.tax.amount} CAD</strong></div>}
                                 <div className="mt-4 flex justify-between border-t border-leather-900/10 pt-4 text-base font-bold"><span>Total</span><strong>${quote.total} CAD</strong></div>

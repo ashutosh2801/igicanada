@@ -61,7 +61,7 @@ class CheckoutTest extends TestCase
         $this->assertSame('18.95', $order->shipping_total);
         $this->assertSame('42.95', $order->total);
         $this->assertSame('Standard Shipping', $order->shipping_method);
-        $this->assertSame('Up to $100', $order->shipping_service);
+        $this->assertSame('Shipping', $order->shipping_service);
         $this->assertSame('enquiry', $order->payment_method);
         $this->assertSame('10 King Street', $order->shipping_address['address']);
         $this->assertSame('8.00', $order->items->first()->unit_price);
