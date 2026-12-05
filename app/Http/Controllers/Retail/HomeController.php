@@ -28,6 +28,7 @@ class HomeController extends Controller
         }
         $products = Product::query()
             ->where('is_active', true)
+            ->where(Product::activeColumn(), true)
             ->whereIn('visibility', ['retail', 'both'])
             ->whereHas('variants', fn ($query) => $query
                 ->where('is_active', true)
@@ -58,6 +59,7 @@ class HomeController extends Controller
             )
             ->whereHas('products', fn ($query) => $query
                 ->where('is_active', true)
+                ->where(Product::activeColumn(), true)
                 ->whereIn('visibility', ['retail', 'both'])
                 ->whereHas('variants', fn ($query) => $query
                     ->where('is_active', true)
@@ -65,6 +67,7 @@ class HomeController extends Controller
                     ->where('stock_quantity', '>', 0)))
             ->with(['products' => fn ($query) => $query
                 ->where('is_active', true)
+                ->where(Product::activeColumn(), true)
                 ->whereIn('visibility', ['retail', 'both'])
                 ->whereHas('variants', fn ($query) => $query
                     ->where('is_active', true)

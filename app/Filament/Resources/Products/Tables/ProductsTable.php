@@ -25,6 +25,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -32,6 +33,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class ProductsTable
 {
@@ -152,10 +154,15 @@ class ProductsTable
                     ->sortable()
                     ->toggleable(),
                 IconColumn::make('is_active')
-                    ->label('Is active')
+                    ->label('Published')
                     ->boolean()
                     ->toggleable()
                     ->toggledHiddenByDefault(),
+                ...collect(AdminStorefront::websiteOptions())->map(fn (string $label, string $site): ToggleColumn => ToggleColumn::make(Product::activeColumn($site))
+                    ->label(AdminStorefront::current() === 'all' ? 'Active · '.Str::before($label, ' ·') : 'Active')
+                    ->tooltip('Active on '.$label.' only')
+                    ->visible(fn (): bool => in_array(AdminStorefront::current(), ['all', $site], true))
+                    ->toggleable())->values()->all(),
                 TextColumn::make('published_at')
                     ->label('Published at')
                     ->dateTime()
@@ -191,7 +198,15 @@ class ProductsTable
                         'both' => 'Retail and wholesale',
                     ])
                     ->visible(fn (): bool => AdminStorefront::current() === 'all'),
-                TernaryFilter::make('is_active'),
+                TernaryFilter::make('is_active')
+                    ->label('Published'),
+                TernaryFilter::make('active_on_site')
+                    ->label('Active on this website')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->where(Product::activeColumn(AdminStorefront::current()), true),
+                        false: fn (Builder $query): Builder => $query->where(Product::activeColumn(AdminStorefront::current()), false),
+                    )
+                    ->visible(fn (): bool => AdminStorefront::current() !== 'all'),
                 TernaryFilter::make('has_image')
                     ->label('Has image')
                     ->queries(

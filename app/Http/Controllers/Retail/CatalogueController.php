@@ -44,7 +44,7 @@ class CatalogueController extends Controller
 
     public function show(Product $product): Response
     {
-        abort_unless($product->is_active && in_array($product->visibility, ['retail', 'both'], true), 404);
+        abort_unless($product->isLiveOn() && in_array($product->visibility, ['retail', 'both'], true), 404);
 
         $product->load([
             'categories:id,name,slug',
@@ -123,6 +123,7 @@ class CatalogueController extends Controller
         return Product::query()
             ->select(['id', 'sku', 'name', 'slug', 'primary_image_path', 'primary_media_asset_id'])
             ->where('is_active', true)
+            ->where(Product::activeColumn(), true)
             ->whereIn('visibility', ['retail', 'both'])
             ->whereHas('variants', fn ($query) => $query
                 ->where('is_active', true)

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Retail;
 use App\Http\Controllers\Controller;
 use App\Models\CartItem;
 use App\Models\MediaAsset;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\RetailCartService;
 use Illuminate\Http\RedirectResponse;
@@ -87,7 +88,7 @@ class CartController extends Controller
             ->where('is_active', true)
             ->where('is_available_retail', true)
             ->whereNotNull('retail_price')
-            ->whereHas('product', fn ($query) => $query->where('is_active', true)->whereIn('visibility', ['retail', 'both']))
+            ->whereHas('product', fn ($query) => $query->where('is_active', true)->where(Product::activeColumn(), true)->whereIn('visibility', ['retail', 'both']))
             ->findOrFail($data['variant_id']);
 
         $cart = $retailCart->get($request);

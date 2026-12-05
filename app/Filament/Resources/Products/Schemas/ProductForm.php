@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products\Schemas;
 use App\Filament\Components\ModalTableSelect;
 use App\Filament\Resources\MediaAssets\Tables\MediaAssetsPickerTable;
 use App\Models\MediaAsset;
+use App\Models\Product;
 use App\Support\AdminStorefront;
 use App\Support\ComparePrice;
 use Filament\Actions\Action;
@@ -137,7 +138,15 @@ class ProductForm
                     ->dehydratedWhenHidden()
                     ->default('both'),
                 Toggle::make('is_active')
+                    ->label('Published (all websites)')
+                    ->helperText('Master switch. Use Publish / Unpublish to hide the product on every website at once.')
+                    ->visible(fn (): bool => AdminStorefront::current() === 'all')
                     ->default(true),
+                ...collect(AdminStorefront::websiteOptions())->map(fn (string $label, string $site): Toggle => Toggle::make(Product::activeColumn($site))
+                    ->label('Active on '.$label)
+                    ->helperText('Inactive hides the product on this website only. The other websites are not affected.')
+                    ->visible(fn (): bool => in_array(AdminStorefront::current(), ['all', $site], true))
+                    ->default(true))->values()->all(),
                 Section::make('Variants')
                     ->icon('heroicon-o-swatch')
                     ->description('Add colour variants, sizes, and pricing for each website. Variants with a price show on the storefronts.')

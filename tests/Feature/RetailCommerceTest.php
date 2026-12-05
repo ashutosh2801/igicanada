@@ -17,6 +17,13 @@ class RetailCommerceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Totals below assume GST/HST collection is off, whatever the local .env says.
+        config()->set('retail-tax.gst_hst_registered', false);
+    }
+
     public function test_retail_customer_can_browse_a_product_and_manage_a_guest_cart(): void
     {
         [, $variant] = $this->retailProduct();

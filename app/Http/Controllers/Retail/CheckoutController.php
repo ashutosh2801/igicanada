@@ -170,7 +170,7 @@ class CheckoutController extends Controller
             $subtotal = 0;
             foreach ($items as $item) {
                 $variant = $item->variant;
-                if (! $variant->is_active || ! $variant->is_available_retail || $variant->retail_price === null || $item->quantity > $variant->stock_quantity) {
+                if (! $variant->is_active || ! $variant->product->isLiveOn() || ! $variant->is_available_retail || $variant->retail_price === null || $item->quantity > $variant->stock_quantity) {
                     throw ValidationException::withMessages(['cart' => "{$variant->product->name} is no longer available in the requested quantity."]);
                 }
                 $subtotal += (float) $variant->retail_price * $item->quantity;

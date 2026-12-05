@@ -26,6 +26,7 @@ class WholesaleCatalogController extends Controller
 
         $query = Product::query()
             ->where('is_active', true)
+            ->where(Product::activeColumn('wholesale'), true)
             ->whereIn('visibility', ['wholesale', 'both'])
             ->whereIn('id', $data['product_ids'] ?? [])
             ->with([

@@ -26,6 +26,8 @@ use App\Filament\Resources\StandardShippingRates\StandardShippingRateResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\WishlistRequests\WishlistRequestResource;
 use App\Http\Middleware\EnsureAdminStorefrontSelected;
+use App\Models\HomepageSetting;
+use App\Support\StorefrontAsset;
 use Filament\Enums\UserMenuPosition;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -45,6 +47,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -57,6 +60,13 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->domain(config('storefronts.admin_domain'))
             ->login(Login::class)
+            // Same favicon as the IGI Canada storefront (Storefront Branding → IGI Canada);
+            // falls back to the bundled favicon.ico if none has been uploaded.
+            ->favicon(fn (): string => StorefrontAsset::uploaded(
+                Schema::hasTable('homepage_settings')
+                    ? HomepageSetting::query()->forChannel('wholesale')->value('favicon_path')
+                    : null,
+            ) ?? asset('favicon.ico'))
             ->authGuard('admin')
             ->sidebarCollapsibleOnDesktop()
             ->userMenu(position: UserMenuPosition::Topbar)

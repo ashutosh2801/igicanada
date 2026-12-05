@@ -30,7 +30,7 @@ class SeoController extends Controller
                 'changefreq' => 'weekly',
             ]),
         )->concat(
-            Product::query()->where('is_active', true)->whereIn('visibility', $visibility)->get(['slug', 'updated_at'])->map(fn (Product $product): array => [
+            Product::query()->where('is_active', true)->where(Product::activeColumn($channel === 'retail' ? null : 'wholesale'), true)->whereIn('visibility', $visibility)->get(['slug', 'updated_at'])->map(fn (Product $product): array => [
                 'loc' => $baseUrl.$productPrefix.rawurlencode($product->slug),
                 'lastmod' => $product->updated_at?->toAtomString(),
                 'priority' => '0.8',

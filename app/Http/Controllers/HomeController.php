@@ -25,6 +25,7 @@ class HomeController extends Controller
             ->where('is_active', true)
             ->whereHas('products', fn ($query) => $query
                 ->where('is_active', true)
+                ->where(Product::activeColumn('wholesale'), true)
                 ->whereIn('visibility', ['wholesale', 'both']))
             ->when(
                 $featuredIds->isNotEmpty(),
@@ -33,6 +34,7 @@ class HomeController extends Controller
             )
             ->withCount(['products' => fn ($query) => $query
                 ->where('is_active', true)
+                ->where(Product::activeColumn('wholesale'), true)
                 ->whereIn('visibility', ['wholesale', 'both'])])
             ->orderBy('position')
             ->orderBy('name')
@@ -44,6 +46,7 @@ class HomeController extends Controller
 
         $fallbackHero = Product::query()
             ->where('is_active', true)
+            ->where(Product::activeColumn('wholesale'), true)
             ->whereIn('visibility', ['wholesale', 'both'])
             ->whereNotNull('primary_image_path')
             ->orderByDesc('published_at')
@@ -67,6 +70,7 @@ class HomeController extends Controller
             $newArrivals = Product::query()
                 ->select(['id', 'sku', 'name', 'slug', 'primary_image_path', 'primary_media_asset_id', 'published_at'])
                 ->where('is_active', true)
+                ->where(Product::activeColumn('wholesale'), true)
                 ->whereIn('visibility', ['wholesale', 'both'])
                 ->withCount(['variants' => fn ($query) => $query->where('is_active', true)])
                 ->withSum(['variants as stock_quantity' => fn ($query) => $query->where('is_active', true)], 'stock_quantity')
@@ -129,9 +133,9 @@ class HomeController extends Controller
             ],
             'catalogue' => [
                 'categories' => Category::where('is_active', true)->count(),
-                'products' => Product::where('is_active', true)->whereIn('visibility', ['wholesale', 'both'])->count(),
+                'products' => Product::where('is_active', true)->where(Product::activeColumn('wholesale'), true)->whereIn('visibility', ['wholesale', 'both'])->count(),
                 'variants' => ProductVariant::where('is_active', true)
-                    ->whereHas('product', fn ($query) => $query->where('is_active', true)->whereIn('visibility', ['wholesale', 'both']))
+                    ->whereHas('product', fn ($query) => $query->where('is_active', true)->where(Product::activeColumn('wholesale'), true)->whereIn('visibility', ['wholesale', 'both']))
                     ->count(),
             ],
         ]);

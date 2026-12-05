@@ -74,7 +74,7 @@ class CatalogueController extends Controller
 
     public function show(Request $request, Product $product): Response
     {
-        abort_unless($product->is_active && in_array($product->visibility, ['wholesale', 'both'], true), 404);
+        abort_unless($product->isLiveOn('wholesale') && in_array($product->visibility, ['wholesale', 'both'], true), 404);
 
         $product->load([
             'categories:id,name,slug',
@@ -189,6 +189,7 @@ class CatalogueController extends Controller
         return Product::query()
             ->select(['id', 'sku', 'name', 'slug', 'primary_image_path', 'primary_media_asset_id'])
             ->where('is_active', true)
+            ->where(Product::activeColumn('wholesale'), true)
             ->whereIn('visibility', ['wholesale', 'both'])
             ->withCount('variants')
             ->withSum(['variants as stock_quantity' => fn ($query) => $query->where('is_active', true)], 'stock_quantity')

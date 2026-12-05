@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Notifications\NewOrderForAdmin;
 use App\Notifications\OrderSubmitted;
 use App\Services\PayPalService;
+use App\Services\RetailTaxService;
 use App\Services\StripeService;
 use App\Services\StandardShippingService;
 use Illuminate\Http\JsonResponse;
@@ -70,7 +71,7 @@ class CheckoutController extends Controller
 
         $subtotal = $this->cartSubtotal($request);
         $shippingTotal = round((float) $quote['price'], 2);
-        $tax = $this->calculateWholesaleTax($subtotal + $shippingTotal, $data['country_code'] ?? '', $data['province'] ?? '');
+        $tax = $this->calculateWholesaleTax($subtotal + $shippingTotal, $data['country_code'] ?? '', $data['province'] ?? '', $data['country'] ?? '');
 
         return response()->json(['rates' => [[
             ...$quote,
@@ -131,7 +132,7 @@ class CheckoutController extends Controller
             $discount = (float) ($user->priceTier?->discount_percentage ?? 0);
             $subtotal = 0;
             foreach ($items as $item) {
-                if (! $item->variant->is_active || $item->quantity > $item->variant->stock_quantity) {
+                if (! $item->variant->is_active || ! $item->variant->product->isLiveOn('wholesale') || $item->quantity > $item->variant->stock_quantity) {
                     throw ValidationException::withMessages([
                         'cart' => "{$item->variant->product->name} no longer has the requested quantity.",
                     ]);
@@ -151,7 +152,7 @@ class CheckoutController extends Controller
             }
             $shippingTotal = round((float) $shippingRate['price'], 2);
             $payingOnline = in_array($data['payment_option'], ['paypal', 'stripe'], true);
-            $tax = $this->calculateWholesaleTax($subtotal + $shippingTotal, $data['country_code'] ?? '', $data['province'] ?? '');
+            $tax = $this->calculateWholesaleTax($subtotal + $shippingTotal, $data['country_code'] ?? '', $data['province'] ?? '', $data['country'] ?? '', true);
 
             $order = Order::create([
                 'order_number' => $this->orderNumber(),
@@ -241,24 +242,34 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Flat 13% HST for Canadian orders, 0 otherwise. Mirrors the retail
-     * checkout flat HST rate without province whitelist validation, since
-     * the wholesale address form uses free-text province input.
+     * GST/HST by destination province for Canadian orders (same rates as
+     * retail), 0 otherwise. The wholesale form takes free-text provinces, so
+     * names ("Ontario") and codes ("ON") are both accepted.
      *
      * @return array{enabled: bool, label: string, jurisdiction: string, rate: float, amount: float, registration_number: ?string}
      */
-    private function calculateWholesaleTax(float $taxableAmount, string $countryCode, string $province): array
+    private function calculateWholesaleTax(float $taxableAmount, string $countryCode, string $province, string $country = '', bool $strict = false): array
     {
-        $registered = (bool) config('retail-tax.gst_hst_registered');
-        $isCanada = strtoupper(trim($countryCode)) === 'CA';
-        $rate = ($registered && $isCanada) ? 0.13 : 0.0;
+        $isCanada = strtoupper(trim($countryCode)) === 'CA' || strtolower(trim($country)) === 'canada';
+
+        // Shipping quotes can be asked for before a province is typed; tax is
+        // then shown once it is known. Placing the order requires a valid province.
+        if ($isCanada && config('retail-tax.gst_hst_registered') && ($strict || trim($province) !== '')) {
+            try {
+                return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province);
+            } catch (ValidationException $exception) {
+                if ($strict) {
+                    throw ValidationException::withMessages(['province' => 'Enter a Canadian province or territory (for example Ontario or ON) so GST/HST can be calculated.']);
+                }
+            }
+        }
 
         return [
-            'enabled' => $registered && $isCanada,
-            'label' => 'HST',
+            'enabled' => false,
+            'label' => 'GST/HST',
             'jurisdiction' => $isCanada ? strtoupper(trim($province)) : strtoupper(trim($countryCode)),
-            'rate' => $rate,
-            'amount' => round(max(0, $taxableAmount) * $rate, 2),
+            'rate' => 0.0,
+            'amount' => 0.0,
             'registration_number' => config('retail-tax.registration_number'),
         ];
     }

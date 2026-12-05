@@ -26,20 +26,20 @@ class RetailTaxService
 
         $registered = (bool) config('retail-tax.gst_hst_registered');
 
-        // Leatherwallets charges a flat 13% HST on all Canadian orders,
-        // regardless of the destination province's GST/HST rate.
-        $rate = $registered ? 0.13 : 0.0;
+        // GST/HST by destination province (Canada's place-of-supply rules):
+        // e.g. ON 13% HST, NS 14% HST, NB/NL/PE 15% HST, other provinces 5% GST.
+        $rate = $registered ? (float) $tax['rate'] : 0.0;
 
         return $this->result(
             $registered,
-            'HST',
+            (string) $tax['label'],
             $provinceCode,
             $rate,
             round(max(0, $taxableAmount) * $rate, 2),
         );
     }
 
-    private function provinceCode(string $province): string
+    public function provinceCode(string $province): string
     {
         $value = strtoupper(trim($province));
         $provinces = [

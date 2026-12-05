@@ -22,6 +22,8 @@ class CheckoutTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Totals below assume GST/HST collection is off, whatever the local .env says.
+        config()->set('retail-tax.gst_hst_registered', false);
         config()->set('canada-post.enabled', true);
         config()->set('canada-post.api_key', 'test-key');
         config()->set('canada-post.api_secret', 'test-secret');
@@ -31,6 +33,31 @@ class CheckoutTest extends TestCase
                 'Content-Type' => 'application/vnd.cpc.ship.rate-v4+xml',
             ]),
         ]);
+    }
+
+    public function test_wholesale_checkout_charges_gst_hst_for_the_destination_province(): void
+    {
+        Notification::fake();
+        config()->set('retail-tax.gst_hst_registered', true);
+        [$user, , , $address] = $this->checkoutFixture();
+
+        $this->actingAs($user)->post('/checkout', [
+            'address_id' => $address->id,
+            'address' => '1 Spring Garden Road',
+            'city' => 'Halifax',
+            'province' => 'NS',
+            'country' => 'Canada',
+            'postal_code' => 'B3J 1A1',
+            'phone' => '902-555-0100',
+            'shipping_service_code' => 'STANDARD',
+            'payment_option' => 'enquiry',
+        ])->assertRedirect();
+
+        // (24.00 + 18.95 shipping) x 14% Nova Scotia HST = 6.01
+        $order = $user->orders()->firstOrFail();
+        $this->assertSame('6.01', $order->tax_total);
+        $this->assertSame('48.96', $order->total);
+        $this->assertSame('NS', $order->tax_breakdown['jurisdiction']);
     }
 
     public function test_checkout_creates_an_immutable_order_snapshot_and_clears_cart(): void

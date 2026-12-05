@@ -21,6 +21,7 @@ class SearchController extends Controller
 
         $products = $searching ? Product::query()
             ->where('is_active', true)
+            ->where(Product::activeColumn('wholesale'), true)
             ->whereIn('visibility', ['wholesale', 'both'])
             ->where(fn ($builder) => $builder
                 ->where('name', 'like', "%{$query}%")

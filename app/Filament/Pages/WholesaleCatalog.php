@@ -41,6 +41,7 @@ class WholesaleCatalog extends Page
             'catalog_date' => today()->toDateString(),
             'product_ids' => Product::query()
                 ->where('is_active', true)
+                ->where(Product::activeColumn('wholesale'), true)
                 ->whereIn('visibility', ['wholesale', 'both'])
                 ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('is_available_wholesale', true))
                 ->orderBy('name')
@@ -135,6 +136,7 @@ class WholesaleCatalog extends Page
     {
         return Product::query()
             ->where('is_active', true)
+            ->where(Product::activeColumn('wholesale'), true)
             ->whereIn('visibility', ['wholesale', 'both'])
             ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('is_available_wholesale', true))
             ->when(filled($categoryId), fn ($query) => $query->whereHas('categories', fn ($categories) => $categories->whereKey($categoryId)));

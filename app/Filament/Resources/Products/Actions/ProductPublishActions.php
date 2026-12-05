@@ -28,7 +28,7 @@ class ProductPublishActions
             ->color('warning')
             ->requiresConfirmation()
             ->modalHeading('Unpublish selected products?')
-            ->modalDescription('Selected products will be hidden instantly on BOTH the wholesale and retail websites. Prices, stock and images stay untouched, so it is perfect for a short break like holidays. Publish them again whenever you are back.')
+            ->modalDescription('Selected products will be hidden instantly on ALL websites (IGI Canada, Leather Wallets and Wallets and Belts). To hide it on one website only, set it Inactive in that website instead. Prices, stock and images stay untouched, so it is perfect for a short break like holidays. Publish them again whenever you are back.')
             ->modalSubmitActionLabel('Unpublish selected products')
             ->deselectRecordsAfterCompletion()
             ->action(function (Collection $records): void {
@@ -45,7 +45,7 @@ class ProductPublishActions
 
                 Notification::make()
                     ->title($count === 1 ? '1 product unpublished' : "{$count} products unpublished")
-                    ->body('Hidden from the wholesale and retail websites. Publish them again whenever you are back.')
+                    ->body('Hidden from all websites. Publish them again whenever you are back.')
                     ->warning()
                     ->send();
             });
@@ -76,7 +76,7 @@ class ProductPublishActions
 
                 Notification::make()
                     ->title($count === 1 ? '1 product published' : "{$count} products published")
-                    ->body('Live on the wholesale and retail websites again.')
+                    ->body('Live on all websites again.')
                     ->success()
                     ->send();
             });
@@ -93,7 +93,7 @@ class ProductPublishActions
                 ? 'Unpublish from all websites?'
                 : 'Publish to all websites?')
             ->modalDescription(fn (Product $record): string => $record->is_active
-                ? '"'.$record->name.'" will be hidden instantly on BOTH the wholesale and retail websites. Prices, stock and images stay untouched, so it is perfect for a short break like holidays. You can publish it again at any time.'
+                ? '"'.$record->name.'" will be hidden instantly on ALL websites (IGI Canada, Leather Wallets and Wallets and Belts). To hide it on one website only, set it Inactive in that website instead. Prices, stock and images stay untouched, so it is perfect for a short break like holidays. You can publish it again at any time.'
                 : '"'.$record->name.'" will go live again on every website it is assigned to.')
             ->modalSubmitActionLabel(fn (Product $record): string => $record->is_active ? 'Unpublish' : 'Publish')
             ->action(function (Product $record): void {
@@ -105,7 +105,7 @@ class ProductPublishActions
 
                 $notification = Notification::make()
                     ->title($wasActive ? 'Product unpublished' : 'Product published')
-                    ->body($product->name.' is now '.($wasActive ? 'hidden from' : 'live on').' the wholesale and retail websites.');
+                    ->body($product->name.' is now '.($wasActive ? 'hidden from' : 'live on').' all websites.');
 
                 if ($wasActive) {
                     $notification->warning();
