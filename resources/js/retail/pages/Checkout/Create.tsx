@@ -99,7 +99,7 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
             <Head title="Checkout" />
             <main className="mx-auto max-w-6xl px-6 py-14 lg:px-8 lg:py-20">
                 <Link href="/cart" className="text-sm font-bold text-leather-700">← Return to bag</Link>
-                <div className="mt-7 grid gap-10 lg:grid-cols-[1fr_22rem]">
+                <div className="mt-7 grid gap-10 lg:grid-cols-[1fr_26rem]">
                     <form onSubmit={submit} id="checkout-form" className="rounded-3xl bg-white p-6 ring-1 ring-leather-900/10 sm:p-9">
                         <p className="text-xs font-bold tracking-[0.2em] text-leather-700 uppercase">Secure checkout</p>
                         <h1 className="font-display mt-3 text-4xl font-bold">Shipping details</h1>
@@ -166,7 +166,11 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                                 </p>
                             </>
                         ) : (
-                            <p className="mt-4 text-sm leading-6 text-stone-600">{quoting ? 'Calculating shipping & tax…' : (domestic ? 'Select your province or state to see shipping and tax.' : 'Calculating shipping…')}</p>
+                            <>
+                                <div className="mt-3 flex justify-between text-stone-600"><span>Shipping</span><span>{quoting ? 'Calculating…' : (domestic ? 'Select province / state' : 'Calculating…')}</span></div>
+                                <div className="mt-3 flex justify-between text-stone-600"><span>Sales tax</span><span>{quoting ? 'Calculating…' : (domestic ? 'Select province / state' : 'Calculating…')}</span></div>
+                                <p className="mt-2 text-xs leading-5 text-stone-500">Prices are in Canadian dollars and exclude tax. Shipping and any applicable sales tax are added once your address is entered.</p>
+                            </>
                         )}
                         {! domestic && form.data.country_code && (
                             <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 ring-1 ring-amber-200">
