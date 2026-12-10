@@ -42,6 +42,11 @@ class OrderController extends Controller
                 'shippingService' => $order->shipping_service,
                 'taxTotal' => $order->tax_total,
                 'taxLabel' => data_get($order->tax_breakdown, 'label', 'Tax'),
+                'taxComponents' => collect(data_get($order->tax_breakdown, 'components', []))->map(fn (array $c): array => [
+                    'label' => $c['label'],
+                    'rate' => $c['rate'],
+                    'amount' => number_format((float) $c['amount'], 2, '.', ''),
+                ])->values(),
                 'total' => $order->total,
                 'currency' => $order->currency,
                 'address' => $order->shipping_address,

@@ -81,6 +81,7 @@ class CheckoutController extends Controller
             'label' => $tax['label'],
             'amount' => number_format((float) $tax['amount'], 2, '.', ''),
             'rate' => $tax['rate'],
+            'components' => collect($tax['components'] ?? [])->map(fn (array $c): array => [...$c, 'amount' => number_format((float) $c['amount'], 2, '.', '')])->all(),
         ]]);
     }
 
@@ -254,7 +255,7 @@ class CheckoutController extends Controller
 
         // Shipping quotes can be asked for before a province is typed; tax is
         // then shown once it is known. Placing the order requires a valid province.
-        if ($isCanada && config('retail-tax.gst_hst_registered') && ($strict || trim($province) !== '')) {
+        if ($isCanada && $this->collectsCanadianTax() && ($strict || trim($province) !== '')) {
             try {
                 return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province);
             } catch (ValidationException $exception) {
@@ -271,7 +272,14 @@ class CheckoutController extends Controller
             'rate' => 0.0,
             'amount' => 0.0,
             'registration_number' => config('retail-tax.registration_number'),
+            'components' => [],
         ];
+    }
+
+    private function collectsCanadianTax(): bool
+    {
+        return config('retail-tax.gst_hst_registered')
+            || collect(config('retail-tax.provincial', []))->contains(fn (array $tax): bool => (bool) ($tax['registered'] ?? false));
     }
 
     /** @return array<string, array<int, string>> */

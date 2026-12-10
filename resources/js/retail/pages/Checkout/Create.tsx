@@ -5,7 +5,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { cloneElement, FormEvent, ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 
 type PaymentMethod = { id: 'paypal' | 'manual'; label: string; description: string; available: boolean };
-type Quote = { subtotal: string; shippingTotal: string | null; shippingName: string | null; tax: { label: string; amount: string; rate: number }; total: string };
+type Quote = { subtotal: string; shippingTotal: string | null; shippingName: string | null; tax: { label: string; amount: string; rate: number; components?: { label: string; rate: number; amount: string }[] }; total: string };
 type SharedProps = { flash?: { status?: string | null } };
 type CartItem = { name: string; option: string; image: string | null; quantity: number; unitPrice: string; lineTotal: string };
 type SavedAddress = { id: string; name: string; email: string | null; phone: string; address: string; city: string; province: string; country: string; country_code: string | null; postal_code: string; is_primary: boolean };
@@ -154,22 +154,24 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
                                     ? <div className="mt-3 flex justify-between"><span>Shipping</span><strong>${quote.shippingTotal} CAD</strong></div>
                                     : <p className="mt-3 text-xs text-red-700">Shipping unavailable for this destination.</p>}
                                 {Number(quote.tax.amount) > 0
-                                    ? <div className="mt-3 flex justify-between"><span>{quote.tax.label} ({(quote.tax.rate * 100).toFixed(quote.tax.rate * 100 % 1 === 0 ? 0 : 2)}%)</span><strong>${quote.tax.amount} CAD</strong></div>
-                                    : <div className="mt-3 flex justify-between"><span>Sales tax</span><strong>{domestic ? '$0.00 CAD' : 'Not applicable'}</strong></div>}
+                                    ? (quote.tax.components && quote.tax.components.length > 1
+                                        ? quote.tax.components.map(c => <div key={c.label} className="mt-3 flex justify-between"><span>{taxName(c.label)} ({pct(c.rate)})</span><strong>${c.amount} CAD</strong></div>)
+                                        : <div className="mt-3 flex justify-between"><span>{taxName(quote.tax.label)} ({pct(quote.tax.rate)})</span><strong>${quote.tax.amount} CAD</strong></div>)
+                                    : <div className="mt-3 flex justify-between"><span>GST/HST</span><strong>{domestic ? '$0.00 CAD' : 'Not applicable'}</strong></div>}
                                 <div className="mt-4 flex justify-between border-t border-leather-900/10 pt-4 text-base font-bold"><span>Total</span><strong>${quote.total} CAD</strong></div>
                                 <p className="mt-2 text-xs leading-5 text-stone-500">
                                     {Number(quote.tax.amount) > 0
                                         ? 'Prices are in Canadian dollars. Product prices exclude tax; tax is added above.'
                                         : domestic
-                                            ? 'Prices are in Canadian dollars. No sales tax is charged on this order.'
-                                            : 'Prices are in Canadian dollars. Canadian sales tax does not apply to orders shipped outside Canada.'}
+                                            ? 'Prices are in Canadian dollars. No GST/HST is charged on this order.'
+                                            : 'Prices are in Canadian dollars. GST/HST does not apply to orders shipped outside Canada.'}
                                 </p>
                             </>
                         ) : (
                             <>
                                 <div className="mt-3 flex justify-between text-stone-600"><span>Shipping</span><span>{quoting ? 'Calculating…' : (domestic ? 'Select province / state' : 'Calculating…')}</span></div>
-                                <div className="mt-3 flex justify-between text-stone-600"><span>Sales tax</span><span>{quoting ? 'Calculating…' : (domestic ? 'Select province / state' : 'Calculating…')}</span></div>
-                                <p className="mt-2 text-xs leading-5 text-stone-500">Prices are in Canadian dollars and exclude tax. Shipping and any applicable sales tax are added once your address is entered.</p>
+                                <div className="mt-3 flex justify-between text-stone-600"><span>GST/HST</span><span>{quoting ? 'Calculating…' : (domestic ? 'Select province / state' : 'Calculating…')}</span></div>
+                                <p className="mt-2 text-xs leading-5 text-stone-500">Prices are in Canadian dollars and exclude tax. Shipping and any applicable GST/HST are added once your address is entered.</p>
                             </>
                         )}
                         {! domestic && form.data.country_code && (
@@ -210,6 +212,10 @@ export default function Checkout({ subtotal, paypalConfigured, paymentMethods, d
         </RetailShell>
     );
 }
+
+/** GST and HST are shown to customers as "GST/HST"; QST/PST/RST keep their own names. */
+function taxName(label: string): string { return label === 'GST' || label === 'HST' ? 'GST/HST' : label; }
+function pct(rate: number): string { return `${Number((rate * 100).toFixed(3))}%`; }
 
 function Field({ label, error, children }: { label: string; error?: string; children: ReactElement<{ className?: string }>; }) {
     return <label className="block text-sm font-bold">{label}{cloneElement(children, { className: 'mt-2 w-full rounded-xl border-0 bg-leather-50 px-4 py-3 font-normal ring-1 ring-leather-900/15 outline-none focus:ring-2 focus:ring-leather-700' })}{error && <span className="mt-2 block text-xs text-red-700">{error}</span>}</label>;

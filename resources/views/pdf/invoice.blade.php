@@ -86,7 +86,14 @@
         <tr><td class="muted">Products</td><td class="right">&#36;{{ number_format((float) $order->subtotal, 2) }}</td></tr>
         @if((float) $order->discount_total > 0)<tr><td class="muted">Discount</td><td class="right">-&#36;{{ number_format((float) $order->discount_total, 2) }}</td></tr>@endif
         <tr><td class="muted">Shipping</td><td class="right">&#36;{{ number_format((float) $order->shipping_total, 2) }}</td></tr>
-        <tr><td class="muted">{{ data_get($order->tax_breakdown, 'label', 'Tax') }}@if(data_get($order->tax_breakdown, 'rate')) ({{ number_format((float) data_get($order->tax_breakdown, 'rate') * 100, 3) }}%)@endif</td><td class="right">&#36;{{ number_format((float) $order->tax_total, 2) }}</td></tr>
+        @php($taxComponents = data_get($order->tax_breakdown, 'components', []))
+        @if(count($taxComponents) > 1)
+            @foreach($taxComponents as $component)
+                <tr><td class="muted">{{ $component['label'] }} ({{ rtrim(rtrim(number_format((float) $component['rate'] * 100, 3), '0'), '.') }}%)</td><td class="right">&#36;{{ number_format((float) $component['amount'], 2) }}</td></tr>
+            @endforeach
+        @else
+        <tr><td class="muted">{{ data_get($order->tax_breakdown, 'label', 'Tax') }}@if(data_get($order->tax_breakdown, 'rate')) ({{ rtrim(rtrim(number_format((float) data_get($order->tax_breakdown, 'rate') * 100, 3), '0'), '.') }}%)@endif</td><td class="right">&#36;{{ number_format((float) $order->tax_total, 2) }}</td></tr>
+        @endif
         <tr class="total"><td>{{ $order->legacy_id ? 'Recorded total' : 'Total' }}</td><td class="right">&#36;{{ number_format((float) $order->total, 2) }} {{ $order->currency }}</td></tr>
     </table>
     @if($order->legacy_id)
