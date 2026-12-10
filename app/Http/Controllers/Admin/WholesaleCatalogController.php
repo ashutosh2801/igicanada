@@ -57,7 +57,7 @@ class WholesaleCatalogController extends Controller
                 ->filter()
                 ->unique()
                 ->take(2)
-                ->map(fn (string $url): string => $this->localImagePath($url))
+                ->map(fn (string $url): array => $this->pdfImage($this->localImagePath($url)))
                 ->values();
 
             return ['product' => $product, 'images' => $images];
@@ -77,6 +77,32 @@ class WholesaleCatalogController extends Controller
             ])
             ->setPaper('letter')
             ->download('IGI-Canada-Wholesale-Catalog-'.$date->format('Y-m-d').'.pdf');
+    }
+
+    /** Size of the square image frame inside each catalog image box, in PDF px. */
+    private const IMAGE_FRAME = 103;
+
+    /**
+     * Image source plus the size to draw it at: fitted inside the square frame
+     * at the image's own proportions (Dompdf ignores object-fit). When the size
+     * cannot be read, only the width is set and Dompdf keeps the proportions.
+     *
+     * @return array{src: string, width: int, height: ?int, offset: int}
+     */
+    private function pdfImage(string $src): array
+    {
+        $frame = self::IMAGE_FRAME;
+        $info = is_file($src) ? @getimagesize($src) : false;
+
+        if (! $info || $info[0] < 1 || $info[1] < 1) {
+            return ['src' => $src, 'width' => $frame, 'height' => null, 'offset' => 0];
+        }
+
+        $scale = $frame / max($info[0], $info[1]);
+        $width = max(1, (int) round($info[0] * $scale));
+        $height = max(1, (int) round($info[1] * $scale));
+
+        return ['src' => $src, 'width' => $width, 'height' => $height, 'offset' => intdiv($frame - $height, 2)];
     }
 
     /**
@@ -116,9 +142,13 @@ class WholesaleCatalogController extends Controller
     }
 
     /**
-     * Images show at ~1 inch in the catalog, so embed a 300px JPEG instead of the
-     * full-size original. Keeps the PDF small and rendering fast. Thumbnails are
-     * cached in storage and rebuilt when the original changes.
+     * Images show at ~1.5 inches in the catalog, so embed a 300px JPEG instead of
+     * the full-size original. Keeps the PDF small and rendering fast. Thumbnails
+     * are cached in storage and rebuilt when the original changes.
+     *
+     * The thumbnail is a white 300x300 square with the photo centred at its own
+     * proportions: Dompdf ignores object-fit, so a non-square image placed in
+     * the square frame would otherwise be stretched.
      */
     private function thumbnail(string $source): ?string
     {
@@ -127,7 +157,7 @@ class WholesaleCatalogController extends Controller
         }
 
         $dir = storage_path('app/catalog-thumbnails');
-        $target = $dir.'/'.sha1($source.'|'.filemtime($source).'|300').'.jpg';
+        $target = $dir.'/'.sha1($source.'|'.filemtime($source).'|300-square').'.jpg';
         if (is_file($target)) {
             return $target;
         }
@@ -146,10 +176,12 @@ class WholesaleCatalogController extends Controller
         $width = max(1, (int) round($info[0] * $scale));
         $height = max(1, (int) round($info[1] * $scale));
 
-        // White background so transparent PNG/GIF images don't turn black in JPEG.
-        $thumb = imagecreatetruecolor($width, $height);
+        // White square canvas (also keeps transparent PNG/GIF images from turning
+        // black in JPEG), with the photo centred at its original proportions.
+        $side = max($width, $height);
+        $thumb = imagecreatetruecolor($side, $side);
         imagefill($thumb, 0, 0, imagecolorallocate($thumb, 255, 255, 255));
-        imagecopyresampled($thumb, $image, 0, 0, 0, 0, $width, $height, $info[0], $info[1]);
+        imagecopyresampled($thumb, $image, intdiv($side - $width, 2), intdiv($side - $height, 2), 0, 0, $width, $height, $info[0], $info[1]);
 
         if (! is_dir($dir)) {
             @mkdir($dir, 0775, true);
