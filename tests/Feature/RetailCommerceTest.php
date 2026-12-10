@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Notifications\NewOrderForAdmin;
 use App\Notifications\RetailOrderSubmitted;
+use App\Notifications\RetailPaymentConfirmed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -90,11 +91,20 @@ class RetailCommerceTest extends TestCase
         $this->get('https://leatherwallets.ca/orders/'.$order->id)
             ->assertSuccessful()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Orders/Show')
+                ->component('Account/OrderShow')
                 ->where('order.number', $order->order_number)
                 ->where('order.total', '134.39'));
 
-        Notification::assertSentOnDemand(RetailOrderSubmitted::class);
+        Notification::assertSentOnDemand(RetailOrderSubmitted::class, function (RetailOrderSubmitted $notification, array $channels, object $notifiable): bool {
+            $mail = $notification->toMail($notifiable);
+
+            // Placed on leatherwallets.ca: the email carries that site's name.
+            $this->assertStringStartsWith('Leather Wallets', $mail->from[1]);
+            $this->assertSame("{$mail->from[1]} order {$notification->order->order_number} received", $mail->subject);
+            $this->assertStringNotContainsString('IGI Canada', (string) $mail->render());
+
+            return true;
+        });
         Notification::assertSentOnDemand(NewOrderForAdmin::class);
     }
 
@@ -199,6 +209,21 @@ class RetailCommerceTest extends TestCase
             ->assertRedirect('https://walletsandbelts.com/orders/'.$order->id);
 
         $this->assertSame('paid', $order->fresh()->payment_status);
+
+        // Order and payment emails carry the Wallets and Belts name, not Leather Wallets or IGI Canada.
+        foreach ([RetailOrderSubmitted::class, RetailPaymentConfirmed::class] as $email) {
+            Notification::assertSentOnDemand($email, function ($notification, array $channels, object $notifiable): bool {
+                $mail = $notification->toMail($notifiable);
+                $html = (string) $mail->render();
+
+                $this->assertStringStartsWith('Wallets and Belts', $mail->from[1]);
+                $this->assertStringContainsString($mail->from[1], $html);
+                $this->assertStringNotContainsString('Leather Wallets', $html);
+                $this->assertStringNotContainsString('IGI Canada', $html);
+
+                return true;
+            });
+        }
     }
 
     public function test_registered_store_charges_destination_hst_on_products_and_shipping(): void

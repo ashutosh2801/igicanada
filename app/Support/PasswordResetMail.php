@@ -2,10 +2,8 @@
 
 namespace App\Support;
 
-use App\Models\HomepageSetting;
 use App\Models\User;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Password reset email branded for the customer's website: retail customers
@@ -26,8 +24,8 @@ class PasswordResetMail
 
     public static function build(User $user, string $token): MailMessage
     {
-        $channel = self::channel($user);
-        $brand = self::brandName($channel);
+        $site = $user->account_type === 'retail' ? StorefrontBrand::retail() : StorefrontBrand::wholesale();
+        $brand = $site->name;
         $expires = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
 
         return (new MailMessage)
@@ -40,30 +38,7 @@ class PasswordResetMail
             ->salutation("Regards,  \n{$brand}")
             ->markdown('mail.branded', [
                 'brandName' => $brand,
-                'brandUrl' => $user->account_type === 'retail' ? route('retail.home') : route('home'),
+                'brandUrl' => $site->url,
             ]);
-    }
-
-    /** Settings channel: wholesale, retail or a branded retail site such as walletsandbelts. */
-    private static function channel(User $user): string
-    {
-        if ($user->account_type !== 'retail') {
-            return 'wholesale';
-        }
-
-        $context = app(StorefrontContext::class);
-
-        return $context->isRetail() ? $context->settingsChannel() : 'retail';
-    }
-
-    private static function brandName(string $channel): string
-    {
-        $configured = Schema::hasTable('homepage_settings')
-            ? HomepageSetting::query()->forChannel($channel)->value('brand_name')
-            : null;
-
-        return filled($configured)
-            ? (string) $configured
-            : (string) config("storefronts.brands.{$channel}.name", config('app.name'));
     }
 }
