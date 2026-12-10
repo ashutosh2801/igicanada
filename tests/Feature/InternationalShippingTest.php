@@ -64,7 +64,6 @@ class InternationalShippingTest extends TestCase
         Notification::fake();
         config()->set('services.paypal.client_id', null);
         config()->set('services.paypal.client_secret', null);
-        config()->set('retail-tax.gst_hst_registered', true);
         $this->intlRate('retail', 45);
 
         $product = Product::create(['name' => 'Wallet', 'slug' => 'wallet', 'visibility' => 'both', 'is_active' => true]);

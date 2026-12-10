@@ -10,7 +10,6 @@ class RetailTaxServiceTest extends TestCase
 {
     public function test_it_uses_current_destination_based_gst_and_hst_rates(): void
     {
-        config()->set('retail-tax.gst_hst_registered', true);
         $taxes = app(RetailTaxService::class);
 
         $this->assertSame(['HST', 0.13, 13.0], $this->summary($taxes->calculate(100, 'CA', 'Ontario')));
@@ -21,7 +20,6 @@ class RetailTaxServiceTest extends TestCase
 
     public function test_provincial_taxes_are_added_only_when_registered(): void
     {
-        config()->set('retail-tax.gst_hst_registered', true);
         $taxes = app(RetailTaxService::class);
 
         // Not registered for QST/PST: GST only.
@@ -41,9 +39,8 @@ class RetailTaxServiceTest extends TestCase
         $this->assertSame(0.0, $taxes->calculate(100, 'US', 'New York')['amount']);
     }
 
-    public function test_retail_charges_gst_hst_for_every_canadian_province_without_the_setting(): void
+    public function test_gst_hst_is_charged_for_every_canadian_province_and_never_outside_canada(): void
     {
-        config()->set('retail-tax.gst_hst_registered', false);
         $taxes = app(RetailTaxService::class);
 
         $this->assertSame(['GST', 0.05, 5.0], $this->summary($taxes->calculate(100, 'CA', 'Alberta')));
@@ -52,18 +49,8 @@ class RetailTaxServiceTest extends TestCase
         $this->assertSame(0.0, $taxes->calculate(100, 'US', 'New York')['amount']);
     }
 
-    public function test_gst_hst_can_be_left_off_for_wholesale(): void
-    {
-        $result = app(RetailTaxService::class)->calculate(100, 'CA', 'Ontario', chargeGstHst: false);
-
-        $this->assertFalse($result['enabled']);
-        $this->assertSame(0.0, $result['rate']);
-        $this->assertSame(0.0, $result['amount']);
-    }
-
     public function test_canadian_tax_is_not_charged_for_a_us_destination(): void
     {
-        config()->set('retail-tax.gst_hst_registered', true);
 
         $result = app(RetailTaxService::class)->calculate(100, 'US', 'New York');
 

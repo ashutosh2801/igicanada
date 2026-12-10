@@ -255,9 +255,9 @@ class CheckoutController extends Controller
 
         // Shipping quotes can be asked for before a province is typed; tax is
         // then shown once it is known. Placing the order requires a valid province.
-        if ($isCanada && $this->collectsCanadianTax() && ($strict || trim($province) !== '')) {
+        if ($isCanada && ($strict || trim($province) !== '')) {
             try {
-                return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province, (bool) config('retail-tax.gst_hst_registered'));
+                return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province);
             } catch (ValidationException $exception) {
                 if ($strict) {
                     throw ValidationException::withMessages(['province' => 'Enter a Canadian province or territory (for example Ontario or ON) so GST/HST can be calculated.']);
@@ -274,12 +274,6 @@ class CheckoutController extends Controller
             'registration_number' => config('retail-tax.registration_number'),
             'components' => [],
         ];
-    }
-
-    private function collectsCanadianTax(): bool
-    {
-        return config('retail-tax.gst_hst_registered')
-            || collect(config('retail-tax.provincial', []))->contains(fn (array $tax): bool => (bool) ($tax['registered'] ?? false));
     }
 
     /** @return array<string, array<int, string>> */

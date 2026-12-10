@@ -3,9 +3,7 @@
 return [
     'reviewed' => (bool) env('RETAIL_TAX_REVIEWED', false),
 
-    // Retail websites always charge GST/HST to Canadian addresses. This switch
-    // now controls GST/HST on the wholesale website only.
-    'gst_hst_registered' => (bool) env('RETAIL_GST_HST_REGISTERED', false),
+    // GST/HST is always charged to Canadian addresses (retail and wholesale).
     'registration_number' => env('RETAIL_GST_HST_NUMBER'),
 
     // Current GST/HST rates verified against CRA guidance in August 2026.

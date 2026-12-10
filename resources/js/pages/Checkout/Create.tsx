@@ -1,10 +1,14 @@
 import PublicShell from '@/components/PublicShell';
 import { getCountries } from '@countrystatecity/countries-browser';
+import { regionLabel, useRegions } from '@/retail/lib/address';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEvent, useEffect, useState } from 'react';
 
 type Address = { id: number; address: string; city: string; province: string; country: string; postalCode: string; phone: string };
 type ShippingRate = { code: string; name: string; price: string; transitDays: number | null; deliveryDate: string | null };
+/** Wholesale ships within Canada and the USA only. */
+const COUNTRIES = [{ name: 'Canada', iso2: 'CA' }, { name: 'United States', iso2: 'US' }];
+
 type Tax = { label: string; amount: string; rate: number; components?: { label: string; rate: number; amount: string }[] };
 
 export default function Checkout({ addresses, paypalConfigured, stripeConfigured, subtotal }: { addresses: Address[]; paypalConfigured: boolean; stripeConfigured: boolean; subtotal: string }) {
@@ -39,7 +43,7 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
             city: selected.city || '',
             province: selected.province || '',
             country: selected.country || '',
-            country_code: selected.country?.toLowerCase() === 'canada' ? 'CA' : selected.country?.toLowerCase() === 'united states' ? 'US' : '',
+            country_code: selected.country?.toLowerCase() === 'canada' ? 'CA' : ['united states', 'usa', 'us', 'united states of america'].includes(selected.country?.toLowerCase() ?? '') ? 'US' : '',
             postal_code: selected.postalCode || '',
             phone: selected.phone || '',
             shipping_service_code: '',
@@ -103,6 +107,13 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
         form.post('/checkout');
     }
 
+    const regions = useRegions(form.data.country_code);
+
+    function countryChanged(country: string) {
+        const iso2 = COUNTRIES.find((item) => item.name === country)?.iso2 ?? '';
+        form.setData({ ...form.data, country, country_code: iso2, province: '', shipping_service_code: '' });
+    }
+
     const cartError = (form.errors as typeof form.errors & { cart?: string }).cart;
 
     return (
@@ -117,8 +128,10 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
                         {addresses.length > 0 && <label className="md:col-span-2"><span className="flex items-center justify-between"><span className="text-sm font-semibold">Saved address</span><Link href="/account/addresses" className="text-xs font-bold text-red-600">Manage addresses</Link></span><select value={form.data.address_id || ''} onChange={(event) => form.setData('address_id', event.target.value ? Number(event.target.value) : null)} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3"><option value="">Enter another address</option>{addresses.map((address) => <option key={address.id} value={address.id}>{address.address}, {address.city}</option>)}</select></label>}
                         <Field label="Street address" value={form.data.address} error={form.errors.address} onChange={(value) => form.setData('address', value)} wide />
                         <Field label="City" value={form.data.city} error={form.errors.city} onChange={(value) => form.setData('city', value)} />
-                        <Field label="Province / state" value={form.data.province} error={form.errors.province} onChange={(value) => form.setData('province', value)} />
-                        <Field label="Country" value={form.data.country} error={form.errors.country} onChange={(value) => form.setData({ ...form.data, country: value, country_code: '', shipping_service_code: '' })} />
+                        <label><span className="text-sm font-semibold">Country</span><select value={form.data.country} onChange={(event) => countryChanged(event.target.value)} className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3">{COUNTRIES.map((country) => <option key={country.iso2} value={country.name}>{country.name}</option>)}{!COUNTRIES.some((country) => country.name === form.data.country) && <option value={form.data.country}>{form.data.country || 'Select…'}</option>}</select>{form.errors.country && <span className="mt-1 block text-sm text-red-700">{form.errors.country}</span>}</label>
+                        <label><span className="text-sm font-semibold">{regionLabel(form.data.country_code)}</span>{regions.length > 0
+                            ? <select value={form.data.province} onChange={(event) => form.setData('province', event.target.value)} required className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3"><option value="">Select…</option>{regions.map((region) => <option key={region.code} value={region.name}>{region.name}</option>)}{form.data.province && !regions.some((region) => region.name === form.data.province) && <option value={form.data.province}>{form.data.province}</option>}</select>
+                            : <input value={form.data.province} onChange={(event) => form.setData('province', event.target.value)} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3" />}{form.errors.province && <span className="mt-1 block text-sm text-red-700">{form.errors.province}</span>}</label>
                         <Field label="Postal / ZIP code" value={form.data.postal_code} error={form.errors.postal_code} onChange={(value) => form.setData('postal_code', value)} />
                         <Field label="Phone" value={form.data.phone} error={form.errors.phone} onChange={(value) => form.setData('phone', value)} />
                         <section className="rounded-2xl border border-stone-200 bg-stone-50 p-5 md:col-span-2">
@@ -135,7 +148,7 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
                         <section className="rounded-2xl border border-stone-200 bg-stone-50 p-5 md:col-span-2">
                             <div className="flex items-center justify-between gap-4"><span className="text-sm font-semibold">Order subtotal</span><strong>${subtotal} CAD</strong></div>
                             {form.data.shipping_service_code && rates.find(r => r.code === form.data.shipping_service_code) && <div className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{rates.find(r => r.code === form.data.shipping_service_code)?.name}</span><strong>${rates.find(r => r.code === form.data.shipping_service_code)?.price} CAD</strong></div>}
-                            {tax && Number(tax.amount) > 0 && (tax.components && tax.components.length > 1 ? tax.components : [{ label: tax.label, rate: tax.rate, amount: tax.amount }]).map(c => <div key={c.label} className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{c.label} ({Number((c.rate * 100).toFixed(3))}%)</span><strong>${c.amount} CAD</strong></div>)}
+                            {tax && Number(tax.amount) > 0 && (tax.components && tax.components.length > 1 ? tax.components : [{ label: tax.label, rate: tax.rate, amount: tax.amount }]).map(c => <div key={c.label} className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{taxName(c.label)} ({Number((c.rate * 100).toFixed(3))}%)</span><strong>${c.amount} CAD</strong></div>)}
                             {form.data.shipping_service_code && tax && <div className="mt-4 flex items-center justify-between gap-4 border-t border-stone-300 pt-3 text-base font-black"><span>Total</span><strong>${(parseFloat(subtotal) + (parseFloat(rates.find(r => r.code === form.data.shipping_service_code)?.price ?? '0')) + parseFloat(tax.amount)).toFixed(2)} CAD</strong></div>}
                         </section>
                         <label className="md:col-span-2"><span className="text-sm font-semibold">Order notes</span><textarea value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3" /></label>
@@ -158,6 +171,9 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
         </PublicShell>
     );
 }
+
+/** GST and HST are shown to customers as "GST/HST"; QST/PST/RST keep their own names. */
+function taxName(label: string): string { return label === 'GST' || label === 'HST' ? 'GST/HST' : label; }
 
 function Field({ label, value, error, onChange, wide = false }: { label: string; value: string; error?: string; onChange: (value: string) => void; wide?: boolean }) {
     return <label className={wide ? 'md:col-span-2' : ''}><span className="text-sm font-semibold">{label}</span><input value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3" />{error && <span className="mt-1 block text-sm text-red-700">{error}</span>}</label>;

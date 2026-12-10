@@ -22,8 +22,6 @@ class CheckoutTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Totals below assume GST/HST collection is off, whatever the local .env says.
-        config()->set('retail-tax.gst_hst_registered', false);
         config()->set('canada-post.enabled', true);
         config()->set('canada-post.api_key', 'test-key');
         config()->set('canada-post.api_secret', 'test-secret');
@@ -38,7 +36,6 @@ class CheckoutTest extends TestCase
     public function test_wholesale_checkout_charges_gst_hst_for_the_destination_province(): void
     {
         Notification::fake();
-        config()->set('retail-tax.gst_hst_registered', true);
         [$user, , , $address] = $this->checkoutFixture();
 
         $this->actingAs($user)->post('/checkout', [
@@ -86,7 +83,9 @@ class CheckoutTest extends TestCase
         $this->assertSame('unpaid', $order->payment_status);
         $this->assertSame('24.00', $order->subtotal);
         $this->assertSame('18.95', $order->shipping_total);
-        $this->assertSame('42.95', $order->total);
+        // Ontario: 13% HST on products + shipping ($42.95) = 5.58.
+        $this->assertSame('5.58', $order->tax_total);
+        $this->assertSame('48.53', $order->total);
         $this->assertSame('Standard Shipping', $order->shipping_method);
         $this->assertSame('Shipping', $order->shipping_service);
         $this->assertSame('enquiry', $order->payment_method);
@@ -243,7 +242,7 @@ class CheckoutTest extends TestCase
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
             'provider_order_id' => 'CHECKOUT-PAYPAL-1',
-            'amount' => 42.95,
+            'amount' => 48.53, // includes 13% Ontario HST
             'status' => 'created',
         ]);
         Notification::assertSentTo($user, OrderSubmitted::class);

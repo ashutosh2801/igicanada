@@ -20,9 +20,6 @@ class RetailCommerceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Retail always charges GST/HST to Canadian addresses; this switch only
-        // affects wholesale, so it is fixed here to keep tests independent of .env.
-        config()->set('retail-tax.gst_hst_registered', false);
     }
 
     public function test_retail_customer_can_browse_a_product_and_manage_a_guest_cart(): void
@@ -209,7 +206,6 @@ class RetailCommerceTest extends TestCase
         Notification::fake();
         config()->set('services.paypal.client_id', null);
         config()->set('services.paypal.client_secret', null);
-        config()->set('retail-tax.gst_hst_registered', true);
         config()->set('retail-tax.registration_number', '123456789RT0001');
         [, $variant] = $this->retailProduct();
 
