@@ -91,4 +91,15 @@ class PasswordResetLinkTest extends TestCase
         $this->assertStringStartsWith('http://walletsandbelts.com/account/reset-password/', $url);
         $this->get($url)->assertOk();
     }
+
+    public function test_old_retail_reset_links_redirect_to_the_retail_reset_page(): void
+    {
+        $host = config('storefronts.retail.domain');
+
+        $this->get("http://{$host}/reset-password/abc123?email=shopper%40example.com")
+            ->assertRedirect("http://{$host}/account/reset-password/abc123?email=shopper%40example.com");
+
+        $this->get('http://walletsandbelts.com/reset-password/abc123?email=shopper%40example.com')
+            ->assertRedirect('http://walletsandbelts.com/account/reset-password/abc123?email=shopper%40example.com');
+    }
 }
