@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\PasswordResetMail;
 use App\Support\StorefrontContext;
 use App\Models\User;
 use Filament\Notifications\Livewire\Notifications;
@@ -34,15 +35,9 @@ class AppServiceProvider extends ServiceProvider
         URL::defaults(['storefront_host' => config('storefronts.retail.domain')]);
 
         // Password reset emails link to the reset page of the customer's own
-        // storefront: retail customers to /account/reset-password on the retail
-        // site they are using, wholesale buyers to /reset-password.
-        ResetPassword::createUrlUsing(function (User $user, string $token): string {
-            $parameters = ['token' => $token, 'email' => $user->getEmailForPasswordReset()];
-
-            return $user->account_type === 'retail'
-                ? route('retail.account.password.reset', $parameters)
-                : route('password.reset', $parameters);
-        });
+        // storefront and carry that website's name (see PasswordResetMail).
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => PasswordResetMail::url($user, $token));
+        ResetPassword::toMailUsing(fn (User $user, string $token) => PasswordResetMail::build($user, $token));
 
         // Show admin toast notifications at the bottom centre of the screen.
         Notifications::alignment(Alignment::Center);

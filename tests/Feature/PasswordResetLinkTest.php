@@ -102,4 +102,55 @@ class PasswordResetLinkTest extends TestCase
         $this->get('http://walletsandbelts.com/reset-password/abc123?email=shopper%40example.com')
             ->assertRedirect('http://walletsandbelts.com/account/reset-password/abc123?email=shopper%40example.com');
     }
+
+    /** @return array{0: \Illuminate\Notifications\Messages\MailMessage, 1: string} */
+    private function resetMailFor(User $user): array
+    {
+        $mail = null;
+
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, &$mail): bool {
+            $mail = $notification->toMail($user);
+
+            return true;
+        });
+
+        return [$mail, (string) $mail->render()];
+    }
+
+    public function test_reset_email_shows_the_name_of_the_website_the_customer_used(): void
+    {
+        Notification::fake();
+        $shopper = User::factory()->create(['email' => 'shopper@example.com', 'account_type' => 'retail']);
+        $retailHost = config('storefronts.retail.domain');
+
+        $this->post("http://{$retailHost}/account/forgot-password", ['email' => 'shopper@example.com']);
+        [$mail, $html] = $this->resetMailFor($shopper);
+
+        // The name comes from the site's branding settings (e.g. "Leather Wallets").
+        $this->assertStringStartsWith('Leather Wallets', $mail->from[1]);
+        $this->assertSame("Reset your {$mail->from[1]} password", $mail->subject);
+        $this->assertStringContainsString($mail->from[1], $html);
+        $this->assertStringNotContainsString('IGI Canada', $html);
+
+        Notification::fake();
+        $this->travel(2)->minutes(); // past the reset-link throttle
+        $this->post('http://walletsandbelts.com/account/forgot-password', ['email' => 'shopper@example.com']);
+        [$mail, $html] = $this->resetMailFor($shopper);
+
+        $this->assertStringStartsWith('Wallets and Belts', $mail->from[1]);
+        $this->assertStringContainsString($mail->from[1], $html);
+        $this->assertStringNotContainsString('IGI Canada', $html);
+    }
+
+    public function test_wholesale_reset_email_shows_igi_canada(): void
+    {
+        Notification::fake();
+        $buyer = User::factory()->create(['email' => 'buyer@example.com', 'account_type' => 'wholesale', 'approval_status' => 'approved']);
+
+        $this->post('http://'.config('storefronts.wholesale.domain').'/forgot-password', ['email' => 'buyer@example.com']);
+        [$mail, $html] = $this->resetMailFor($buyer);
+
+        $this->assertSame('IGI Canada', $mail->from[1]);
+        $this->assertStringContainsString('IGI Canada', $html);
+    }
 }
