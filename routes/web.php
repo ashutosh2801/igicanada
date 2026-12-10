@@ -33,6 +33,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\WishlistRequestController;
 use App\Support\StorefrontContext;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 Route::domain(config('storefronts.admin_domain'))
@@ -74,6 +75,12 @@ $retailRoutes = function (): void {
     Route::post('/account/forgot-password', [RetailCustomerPasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('account.password.email');
     Route::get('/account/reset-password/{token}', [RetailCustomerPasswordResetController::class, 'reset'])->name('account.password.reset');
     Route::post('/account/reset-password', [RetailCustomerPasswordResetController::class, 'update'])->name('account.password.update');
+    // Reset emails sent before retail links were fixed point at /reset-password;
+    // send those customers to the retail reset page on the same site.
+    Route::get('/reset-password/{token}', fn (Request $request, string $token) => redirect()->route(
+        'retail.account.password.reset',
+        ['token' => $token, 'email' => $request->query('email')],
+    ))->name('account.password.reset.legacy');
 
     Route::middleware(['auth:web'])->group(function (): void {
         Route::get('/account', [RetailCustomerAccountController::class, 'dashboard'])->name('account.dashboard');
