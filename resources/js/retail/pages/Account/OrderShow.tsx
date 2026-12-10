@@ -1,7 +1,7 @@
 import RetailShell from '../../components/RetailShell';
 import { Head, Link, router } from '@inertiajs/react';
 
-type Order = { id: number; number: string; status: string; paymentStatus: string; subtotal: string; shippingTotal: string; shippingService: string; taxTotal: string; taxLabel: string; total: string; currency: string; address: Record<string, string>; items: { product_name: string; option: string; quantity: number; unit_price: string; line_total: string }[] };
+type Order = { id: number; number: string; status: string; paymentStatus: string; subtotal: string; shippingTotal: string; shippingService: string; taxTotal: string; taxLabel: string; taxComponents?: { label: string; rate: number; amount: string }[]; total: string; currency: string; address: Record<string, string>; items: { product_name: string; option: string; quantity: number; unit_price: string; line_total: string }[] };
 
 export default function OrderShow({ order, payment }: { order: Order; payment: { paypalEnabled: boolean; canPay: boolean } }) {
     return (
@@ -18,7 +18,9 @@ export default function OrderShow({ order, payment }: { order: Order; payment: {
 
                     <div className="mt-10 grid gap-10 md:grid-cols-[1fr_18rem]">
                         <div><h2 className="font-display text-2xl font-bold">Items</h2><div className="mt-4 divide-y divide-leather-900/10">{order.items.map((item, index) => <div key={index} className="flex justify-between gap-5 py-4"><div><p className="font-bold">{item.product_name}</p><p className="text-sm text-stone-500">{item.option} · Qty {item.quantity}</p></div><p className="font-bold">${item.line_total}</p></div>)}</div></div>
-                        <aside><h2 className="font-display text-2xl font-bold">Summary</h2><dl className="mt-4 grid gap-3 text-sm"><div className="flex justify-between"><dt>Subtotal</dt><dd>${order.subtotal}</dd></div><div className="flex justify-between"><dt>Shipping</dt><dd>${order.shippingTotal}</dd></div><div className="flex justify-between"><dt>{order.taxLabel || 'Tax'}</dt><dd>${order.taxTotal}</dd></div><div className="mt-2 flex justify-between border-t border-leather-900/10 pt-4 text-base font-bold"><dt>Total</dt><dd>${order.total} {order.currency}</dd></div></dl></aside>
+                        <aside><h2 className="font-display text-2xl font-bold">Summary</h2><dl className="mt-4 grid gap-3 text-sm"><div className="flex justify-between"><dt>Subtotal</dt><dd>${order.subtotal}</dd></div><div className="flex justify-between"><dt>Shipping</dt><dd>${order.shippingTotal}</dd></div>{order.taxComponents && order.taxComponents.length > 1
+                            ? order.taxComponents.map(c => <div key={c.label} className="flex justify-between"><dt>{taxName(c.label)} ({Number((c.rate * 100).toFixed(3))}%)</dt><dd>${c.amount}</dd></div>)
+                            : <div className="flex justify-between"><dt>{taxName(order.taxLabel || 'GST/HST')}</dt><dd>${order.taxTotal}</dd></div>}<div className="mt-2 flex justify-between border-t border-leather-900/10 pt-4 text-base font-bold"><dt>Total</dt><dd>${order.total} {order.currency}</dd></div></dl></aside>
                     </div>
 
                     <div className="mt-10 border-t border-leather-900/10 pt-7"><h2 className="font-display text-xl font-bold">Shipping to</h2><p className="mt-3 text-sm leading-6 text-stone-600">{order.address.name}<br />{order.address.address}<br />{order.address.city}, {order.address.province} {order.address.postal_code}<br />{order.address.country}</p></div>
@@ -31,3 +33,6 @@ export default function OrderShow({ order, payment }: { order: Order; payment: {
         </RetailShell>
     );
 }
+
+/** GST and HST are shown to customers as "GST/HST"; QST/PST/RST keep their own names. */
+function taxName(label: string): string { return label === 'GST' || label === 'HST' ? 'GST/HST' : label; }

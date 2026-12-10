@@ -80,6 +80,7 @@ class CheckoutController extends Controller
                 'label' => $tax['label'],
                 'amount' => number_format((float) $tax['amount'], 2, '.', ''),
                 'rate' => $tax['rate'],
+            'components' => collect($tax['components'] ?? [])->map(fn (array $c): array => [...$c, 'amount' => number_format((float) $c['amount'], 2, '.', '')])->all(),
             ],
             'total' => number_format(round($subtotal + ($shippingTotal ?? 0) + (float) $tax['amount'], 2), 2, '.', ''),
         ]);

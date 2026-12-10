@@ -23,4 +23,13 @@ return [
         'SK' => ['label' => 'GST', 'rate' => 0.05],
         'YT' => ['label' => 'GST', 'rate' => 0.05],
     ],
+
+    // Provincial sales tax, charged on top of GST in these provinces only when
+    // the business is registered with that province. Each is off by default.
+    'provincial' => [
+        'QC' => ['label' => 'QST', 'rate' => 0.09975, 'registered' => (bool) env('TAX_QC_QST_REGISTERED', false)],
+        'BC' => ['label' => 'PST', 'rate' => 0.07, 'registered' => (bool) env('TAX_BC_PST_REGISTERED', false)],
+        'MB' => ['label' => 'RST', 'rate' => 0.07, 'registered' => (bool) env('TAX_MB_RST_REGISTERED', false)],
+        'SK' => ['label' => 'PST', 'rate' => 0.06, 'registered' => (bool) env('TAX_SK_PST_REGISTERED', false)],
+    ],
 ];

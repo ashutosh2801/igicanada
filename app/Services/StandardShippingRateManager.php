@@ -72,9 +72,21 @@ class StandardShippingRateManager
             }
         }
 
-        DB::transaction(function () use ($data): void {
+        // Find each rate's twin on the linked retail website before anything
+        // changes. A twin that is itself part of this save keeps its own values.
+        $twins = StandardShippingRate::query()
+            ->whereKey($submittedIds)
+            ->get(['id', 'sales_channel', 'country', 'min_order_amount'])
+            ->mapWithKeys(fn (StandardShippingRate $original): array => [
+                $original->id => [
+                    'channel' => $original->sales_channel,
+                    'twin' => StandardShippingRate::linkedTwin($original->sales_channel, $original->country, $original->min_order_amount),
+                ],
+            ]);
+
+        DB::transaction(function () use ($data, $twins, $submittedIds): void {
             foreach ($data as $rate) {
-                StandardShippingRate::query()->whereKey($rate['id'])->update([
+                $values = [
                     'sales_channel' => $rate['sales_channel'],
                     'country' => $rate['country'],
                     'name' => $rate['name'],
@@ -82,7 +94,15 @@ class StandardShippingRateManager
                     'max_order_amount' => $rate['max_order_amount'],
                     'charge' => $rate['charge'],
                     'is_active' => $rate['is_active'],
-                ]);
+                ];
+
+                StandardShippingRate::query()->whereKey($rate['id'])->update($values);
+
+                ['channel' => $channel, 'twin' => $twin] = $twins[$rate['id']];
+
+                if ($channel === $rate['sales_channel'] && ! ($twin && $submittedIds->contains($twin->id))) {
+                    StandardShippingRate::mirrorToLinked($channel, $twin, $values);
+                }
             }
         });
     }

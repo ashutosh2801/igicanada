@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useState } from 'react';
 
 type Address = { id: number; address: string; city: string; province: string; country: string; postalCode: string; phone: string };
 type ShippingRate = { code: string; name: string; price: string; transitDays: number | null; deliveryDate: string | null };
-type Tax = { label: string; amount: string; rate: number };
+type Tax = { label: string; amount: string; rate: number; components?: { label: string; rate: number; amount: string }[] };
 
 export default function Checkout({ addresses, paypalConfigured, stripeConfigured, subtotal }: { addresses: Address[]; paypalConfigured: boolean; stripeConfigured: boolean; subtotal: string }) {
     const first = addresses[0];
@@ -135,7 +135,7 @@ export default function Checkout({ addresses, paypalConfigured, stripeConfigured
                         <section className="rounded-2xl border border-stone-200 bg-stone-50 p-5 md:col-span-2">
                             <div className="flex items-center justify-between gap-4"><span className="text-sm font-semibold">Order subtotal</span><strong>${subtotal} CAD</strong></div>
                             {form.data.shipping_service_code && rates.find(r => r.code === form.data.shipping_service_code) && <div className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{rates.find(r => r.code === form.data.shipping_service_code)?.name}</span><strong>${rates.find(r => r.code === form.data.shipping_service_code)?.price} CAD</strong></div>}
-                            {tax && Number(tax.amount) > 0 && <div className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{tax.label} ({(tax.rate * 100).toFixed(2)}%)</span><strong>${tax.amount} CAD</strong></div>}
+                            {tax && Number(tax.amount) > 0 && (tax.components && tax.components.length > 1 ? tax.components : [{ label: tax.label, rate: tax.rate, amount: tax.amount }]).map(c => <div key={c.label} className="mt-3 flex items-center justify-between gap-4"><span className="text-sm font-semibold">{c.label} ({Number((c.rate * 100).toFixed(3))}%)</span><strong>${c.amount} CAD</strong></div>)}
                             {form.data.shipping_service_code && tax && <div className="mt-4 flex items-center justify-between gap-4 border-t border-stone-300 pt-3 text-base font-black"><span>Total</span><strong>${(parseFloat(subtotal) + (parseFloat(rates.find(r => r.code === form.data.shipping_service_code)?.price ?? '0')) + parseFloat(tax.amount)).toFixed(2)} CAD</strong></div>}
                         </section>
                         <label className="md:col-span-2"><span className="text-sm font-semibold">Order notes</span><textarea value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3" /></label>

@@ -32,12 +32,13 @@ class InternationalShippingTest extends TestCase
 
     public function test_retail_sites_charge_their_international_rate_for_countries_outside_canada_and_usa(): void
     {
+        // Shipping charges are linked between the two retail websites: the
+        // rate added for Leather Wallets also applies to Wallets and Belts.
         $this->intlRate('retail', 45);
-        $this->intlRate('walletsandbelts', 55);
         $shipping = app(StandardShippingService::class);
 
         $this->assertSame('45.00', $shipping->quote(80, 'France', 'FR', 'retail')['price']);
-        $this->assertSame('55.00', $shipping->quote(80, 'France', 'FR', 'walletsandbelts')['price']);
+        $this->assertSame('45.00', $shipping->quote(80, 'France', 'FR', 'walletsandbelts')['price']);
         // Canada/USA keep their own slabs.
         $this->assertNotSame('45.00', $shipping->quote(80, 'Canada', 'CA', 'retail')['price']);
     }

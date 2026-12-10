@@ -21,7 +21,16 @@ class ListStandardShippingRates extends ListRecords
 {
     protected static string $resource = StandardShippingRateResource::class;
 
-    protected ?string $subheading = 'Use Bulk edit to update every slab for the country you are viewing, then save all changes together.';
+    public function getSubheading(): ?string
+    {
+        $text = 'Use Bulk edit to update every slab for the country you are viewing, then save all changes together.';
+
+        if (StandardShippingRate::linkedChannel(\App\Support\AdminStorefront::current())) {
+            $text .= ' Leather Wallets and Wallets and Belts share the same shipping charges: changes here apply to both websites.';
+        }
+
+        return $text;
+    }
 
     /** @return array<string, Tab> */
     public function getTabs(): array
@@ -70,7 +79,13 @@ class ListStandardShippingRates extends ListRecords
                 ])
                 ->action(function (array $data): void {
                     app(StandardShippingRateManager::class)->update($data['rates']);
-                    Notification::make()->title('Shipping charges saved')->success()->send();
+                    Notification::make()
+                        ->title('Shipping charges saved')
+                        ->body(collect($data['rates'])->contains(fn (array $rate): bool => StandardShippingRate::linkedChannel($rate['sales_channel'] ?? null) !== null)
+                            ? 'Also applied to the linked retail website.'
+                            : null)
+                        ->success()
+                        ->send();
                 }),
             Action::make('newCharge')
                 ->label('Add standard shipping charge')
