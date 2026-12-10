@@ -41,11 +41,20 @@ class RetailTaxServiceTest extends TestCase
         $this->assertSame(0.0, $taxes->calculate(100, 'US', 'New York')['amount']);
     }
 
-    public function test_tax_collection_stays_off_until_registration_is_confirmed(): void
+    public function test_retail_charges_gst_hst_for_every_canadian_province_without_the_setting(): void
     {
         config()->set('retail-tax.gst_hst_registered', false);
+        $taxes = app(RetailTaxService::class);
 
-        $result = app(RetailTaxService::class)->calculate(100, 'CA', 'Ontario');
+        $this->assertSame(['GST', 0.05, 5.0], $this->summary($taxes->calculate(100, 'CA', 'Alberta')));
+        $this->assertSame(['HST', 0.13, 13.0], $this->summary($taxes->calculate(100, 'CA', 'Ontario')));
+        $this->assertSame(0.0, $taxes->calculate(100, 'IN', 'Uttar Pradesh')['amount']);
+        $this->assertSame(0.0, $taxes->calculate(100, 'US', 'New York')['amount']);
+    }
+
+    public function test_gst_hst_can_be_left_off_for_wholesale(): void
+    {
+        $result = app(RetailTaxService::class)->calculate(100, 'CA', 'Ontario', chargeGstHst: false);
 
         $this->assertFalse($result['enabled']);
         $this->assertSame(0.0, $result['rate']);

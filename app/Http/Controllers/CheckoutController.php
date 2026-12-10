@@ -257,7 +257,7 @@ class CheckoutController extends Controller
         // then shown once it is known. Placing the order requires a valid province.
         if ($isCanada && $this->collectsCanadianTax() && ($strict || trim($province) !== '')) {
             try {
-                return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province);
+                return app(RetailTaxService::class)->calculate($taxableAmount, 'CA', $province, (bool) config('retail-tax.gst_hst_registered'));
             } catch (ValidationException $exception) {
                 if ($strict) {
                     throw ValidationException::withMessages(['province' => 'Enter a Canadian province or territory (for example Ontario or ON) so GST/HST can be calculated.']);

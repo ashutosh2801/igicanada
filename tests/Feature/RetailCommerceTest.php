@@ -20,7 +20,8 @@ class RetailCommerceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Totals below assume GST/HST collection is off, whatever the local .env says.
+        // Retail always charges GST/HST to Canadian addresses; this switch only
+        // affects wholesale, so it is fixed here to keep tests independent of .env.
         config()->set('retail-tax.gst_hst_registered', false);
     }
 
@@ -81,7 +82,9 @@ class RetailCommerceTest extends TestCase
         $this->assertSame('manual', $order->payment_method);
         $this->assertSame('99.98', $order->subtotal);
         $this->assertSame('18.95', $order->shipping_total);
-        $this->assertSame('118.93', $order->total);
+        // Ontario: 13% HST on products + shipping ($118.93).
+        $this->assertSame('15.46', $order->tax_total);
+        $this->assertSame('134.39', $order->total);
         $this->assertSame('49.99', $order->items->first()->unit_price);
         $this->assertSame(2, $order->items->first()->quantity);
         $this->assertSame(8, $variant->fresh()->stock_quantity);
@@ -92,7 +95,7 @@ class RetailCommerceTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Orders/Show')
                 ->where('order.number', $order->order_number)
-                ->where('order.total', '118.93'));
+                ->where('order.total', '134.39'));
 
         Notification::assertSentOnDemand(RetailOrderSubmitted::class);
         Notification::assertSentOnDemand(NewOrderForAdmin::class);

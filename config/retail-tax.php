@@ -3,7 +3,8 @@
 return [
     'reviewed' => (bool) env('RETAIL_TAX_REVIEWED', false),
 
-    // Enable only after confirming the business is registered to collect GST/HST.
+    // Retail websites always charge GST/HST to Canadian addresses. This switch
+    // now controls GST/HST on the wholesale website only.
     'gst_hst_registered' => (bool) env('RETAIL_GST_HST_REGISTERED', false),
     'registration_number' => env('RETAIL_GST_HST_NUMBER'),
 

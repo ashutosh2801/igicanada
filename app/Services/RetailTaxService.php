@@ -7,9 +7,12 @@ use Illuminate\Validation\ValidationException;
 class RetailTaxService
 {
     /**
+     * GST/HST is always charged on the retail websites for Canadian
+     * destinations. Wholesale passes $chargeGstHst from its own setting.
+     *
      * @return array{enabled: bool, label: string, jurisdiction: string, rate: float, amount: float, registration_number: ?string, components: array<int, array{label: string, rate: float, amount: float}>}
      */
-    public function calculate(float $taxableAmount, string $countryCode, string $province): array
+    public function calculate(float $taxableAmount, string $countryCode, string $province, bool $chargeGstHst = true): array
     {
         $countryCode = strtoupper(trim($countryCode));
         if ($countryCode !== 'CA') {
@@ -29,7 +32,7 @@ class RetailTaxService
 
         // GST/HST by destination province (Canada's place-of-supply rules):
         // e.g. ON 13% HST, NS 14% HST, NB/NL/PE 15% HST, other provinces 5% GST.
-        if (config('retail-tax.gst_hst_registered')) {
+        if ($chargeGstHst) {
             $components[] = $this->component((string) $tax['label'], (float) $tax['rate'], $taxable);
         }
 

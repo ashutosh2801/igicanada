@@ -25,7 +25,7 @@ class RetailLaunchCheck extends Command
             'Admin restricted to IGI Canada' => config('storefronts.admin_domain') === 'igicanada.ca',
             'Live PayPal credentials configured' => config('services.paypal.mode') === 'live' && $paypal->configured(),
             'Tax obligations reviewed' => (bool) config('retail-tax.reviewed'),
-            'GST/HST registration number present when collection is enabled' => ! config('retail-tax.gst_hst_registered') || filled(config('retail-tax.registration_number')),
+            'GST/HST registration number present (retail charges GST/HST in Canada)' => filled(config('retail-tax.registration_number')),
             'Shipping charges approved by the business' => (bool) config('commerce.shipping_rates_reviewed'),
             'Shipping slabs cover CA and US without gaps' => $this->shippingSlabsAreComplete(),
             'Retail legal content approved by the business' => (bool) config('retail-legal.reviewed'),
